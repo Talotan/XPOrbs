@@ -155,6 +155,11 @@ def test_opens_once_the_ui_is_back_if_there_is_still_no_bar(m):
 def test_the_burst_time_trigger(m):
     no_bar(m)
     m.slash("test 5")  # a burst whose destination is the bottom-centre fallback
+    assert (
+        window(m) is None
+    )  # not on the spot: it schedules the same delayed look as world entry
+    assert len(m.stub.timers) == 1 and m.stub.timers[1].delay == 5
+    m.stub.runTimers()
     assert window(m) is not None and window(m).shown
 
 
@@ -162,6 +167,7 @@ def test_the_burst_time_trigger_waits_for_combat_too(m):
     no_bar(m)
     m.stub.inCombat = True
     m.slash("test 5")
+    m.stub.runTimers()
     assert window(m) is None
     m.stub.inCombat = False
     m.ns.fire("PLAYER_REGEN_ENABLED")
@@ -170,7 +176,105 @@ def test_the_burst_time_trigger_waits_for_combat_too(m):
 
 def test_a_found_bar_burst_never_asks(m):
     m.slash("test 5")
+    m.stub.runTimers()
     assert window(m) is None
+
+
+def test_a_burst_with_no_bar_opens_the_window_after_the_delay(m):
+    no_bar(m)
+    m.slash("test 5")
+    m.stub.runTimers()
+    assert window(m) is not None and window(m).shown
+
+
+def test_a_second_burst_does_not_stack_timers(m):
+    no_bar(m)
+    m.slash("test 5")
+    m.slash("test 5")
+    assert len(m.stub.timers) == 1
+
+
+def test_the_dialogue_hand_in_does_not_open_it(m):
+    # DialogueUI hides the bar, the quest's burst fires on that frame, and the bar is back before the look
+    no_bar(m)
+    m.slash("test 5")
+    assert window(m) is None
+    m.G.MainStatusTrackingBarContainer.shown = True
+    m.stub.runTimers()
+    assert window(m) is None
+
+
+# ---------------------------------------------------------------- UIParent faded out (dialogue and quest addons)
+
+
+def test_a_faded_ui_waits_and_looks_again(m):
+    m.G.UIParent.alpha = 0
+    no_bar(m)
+    world(m)
+    m.stub.runTimers()
+    assert window(m) is None
+    assert len(m.stub.timers) == 1  # rescheduled
+
+
+def test_a_faded_ui_whose_bar_comes_back_never_opens(m):
+    m.G.UIParent.alpha = 0
+    no_bar(m)
+    world(m)
+    m.stub.runTimers()
+    m.G.UIParent.alpha = 1
+    m.G.MainStatusTrackingBarContainer.shown = True
+    m.stub.runTimers()
+    assert window(m) is None
+
+
+def test_a_faded_ui_that_returns_with_still_no_bar_opens(m):
+    m.G.UIParent.alpha = 0
+    no_bar(m)
+    world(m)
+    m.stub.runTimers()
+    m.G.UIParent.alpha = 1
+    m.stub.runTimers()
+    assert window(m) is not None and window(m).shown
+
+
+def test_a_burst_during_a_faded_ui_waits_for_it(m):
+    m.G.UIParent.alpha = 0
+    no_bar(m)
+    m.slash("test 5")
+    m.stub.runTimers()
+    assert window(m) is None
+    m.G.UIParent.alpha = 1
+    m.stub.runTimers()
+    assert window(m) is not None
+
+
+def test_mid_fade_counts_as_hidden_and_mostly_shown_counts_as_showing(m):
+    no_bar(m)
+    m.G.UIParent.alpha = 0.3
+    world(m)
+    m.stub.runTimers()
+    assert window(m) is None
+    m.G.UIParent.alpha = 0.9
+    m.stub.runTimers()
+    assert window(m) is not None
+
+
+def test_an_unreadable_alpha_counts_as_showing(m):
+    m.lua.execute(
+        "getmetatable(UIParent).__index.GetAlpha = function() error('no alpha') end"
+    )
+    no_bar(m)
+    world(m)
+    m.stub.runTimers()
+    assert window(m) is not None
+
+
+def test_a_missing_alpha_getter_counts_as_showing(m):
+    m.lua.execute("getmetatable(UIParent).__index.GetAlpha = nil")
+    no_bar(m)
+    world(m)
+    m.stub.runTimers()
+    assert window(m) is not None
 
 
 def test_without_c_timer_the_burst_time_trigger_still_works(m):

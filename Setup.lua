@@ -57,14 +57,24 @@ local function wanted()
     return okDestination and found == false
 end
 
--- False while the whole UI is hidden (an intro cinematic, a movie, Alt+Z): every bar is invisible then, which says
--- nothing about whether one exists. An unreadable UIParent counts as showing, so it can never block the prompt.
+-- False while the whole UI is hidden (an intro cinematic, a movie, Alt+Z) or faded out (dialogue and quest addons hide
+-- the UI by setting UIParent's alpha to 0, and fade it over a moment): every bar is invisible then, which says nothing
+-- about whether one exists. An unreadable UIParent or alpha counts as showing, so it can never block the prompt.
 local function uiShowing()
     if type(UIParent) ~= "table" or not UIParent.IsVisible then
         return true
     end
     local ok, visible = pcall(UIParent.IsVisible, UIParent)
-    return not ok or visible ~= false
+    if ok and visible == false then
+        return false
+    end
+    if UIParent.GetAlpha then
+        local okAlpha, alpha = pcall(UIParent.GetAlpha, UIParent)
+        if okAlpha and type(alpha) == "number" and alpha < 0.5 then
+            return false
+        end
+    end
+    return true
 end
 
 local scheduleEntryCheck -- defined below; offerWindow uses it to look again once the UI is back
@@ -88,9 +98,17 @@ local function offerWindow()
 end
 
 -- The first burst whose destination came back not-found (Orbs.lua calls this; once the window has been shown, or while
--- it waits for combat to end, it returns at once). Never throws.
+-- it waits for combat to end, it returns at once). It does not open the window on the spot: a quest hand-in can fire
+-- the burst on the very frame a dialogue addon hides or fades the UI, so it schedules the same delayed look as world
+-- entry, which re-checks everything. Only when no timer can be scheduled does it offer at once. Never throws.
 function Setup:NoBarFound()
-    pcall(offerWindow)
+    if shownThisSession or waitingForCombat then
+        return
+    end
+    local ok, scheduled = pcall(scheduleEntryCheck)
+    if not (ok and scheduled) then
+        pcall(offerWindow)
+    end
 end
 
 local function onEntryDelay()
@@ -98,14 +116,15 @@ local function onEntryDelay()
     pcall(offerWindow)
 end
 
+-- Schedules the delayed look; returns true when one is pending afterwards (false: no timer API, or it threw).
 function scheduleEntryCheck()
-    if shownThisSession or entryPending or not (C_Timer and C_Timer.After) then
-        return
+    if not (shownThisSession or entryPending) and C_Timer and C_Timer.After then
+        entryPending = true
+        if not pcall(C_Timer.After, ENTRY_DELAY, onEntryDelay) then
+            entryPending = false
+        end
     end
-    entryPending = true
-    if not pcall(C_Timer.After, ENTRY_DELAY, onEntryDelay) then
-        entryPending = false
-    end
+    return entryPending
 end
 
 local function onCombatEnd()
