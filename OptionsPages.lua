@@ -474,8 +474,20 @@ local function buildArrival(y)
     y = y + 36
     local pickRow = newRow(y, 30)
     button(pickRow, "Pick XP bar frame", CTRL_X, 150, function()
-        ns.commands.pick("")
+        Options.PickXPBar() -- Options.lua: the window steps aside while the picker is armed
     end)
+    -- Show Target Anchor: one idle orb where orbs would land (Anchor.lua). The label follows the anchor however it
+    -- ends (Anchor calls Options.SyncAnchorButton), and is re-read on every panel refresh.
+    local anchorBtn = button(pickRow, "Show Target Anchor", CTRL_X + 160, 140, function()
+        if ns.Anchor then
+            ns.Anchor:Toggle()
+        end
+    end)
+    function Options.SyncAnchorButton()
+        anchorBtn:SetText(ns.Anchor and ns.Anchor:IsShown() and "Hide Target Anchor" or "Show Target Anchor")
+    end
+    Options.anchorButton = anchorBtn
+    refreshers[#refreshers + 1] = Options.SyncAnchorButton
     local pickHintText = text(kit.child, "GameFontHighlight", PICK_HINT, LABEL_X, -(y + 34), 520)
     pickHintText:SetWordWrap(true)
     pickHintText:SetTextColor(GREY, GREY, GREY)

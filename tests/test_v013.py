@@ -1144,7 +1144,7 @@ def test_highlight_never_takes_the_mouse(m):
     assert m.ns.Target.PickName(m.lua.eval("CreateFrame")("Frame", None, h)) is None
 
 
-@pytest.mark.parametrize("how", ["left", "right", "timeout", "clear"])
+@pytest.mark.parametrize("how", ["left", "right", "esc", "clear"])
 def test_highlight_hides_on_disarm(m, how):
     m.stub.focus = chain(m, ["Holder"])[-1]
     m.slash("pick")
@@ -1154,8 +1154,10 @@ def test_highlight_hides_on_disarm(m, how):
         m.stub.mouseDown("LeftButton")
     elif how == "right":
         m.stub.mouseDown("RightButton")
-    elif how == "timeout":
-        m.stub.tick(15.5)
+    elif how == "esc":
+        esc = m.ns.Target.pickCatcher
+        esc.Hide(esc)  # what CloseSpecialWindows does; the client then runs OnHide
+        esc.scripts.OnHide(esc)
     else:
         m.slash("pick clear")
     assert not armed(m) and not hl(m).shown

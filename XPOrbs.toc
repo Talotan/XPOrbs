@@ -43,6 +43,7 @@ OptionsPages.lua
 Options.lua
 StatusWindow.lua
 ShapePreview.lua
+Anchor.lua
 Preview.lua
 Setup.lua
 Minimap.lua

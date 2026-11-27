@@ -383,6 +383,10 @@ local function build()
             -- hides it; its OnUpdate runs only while the panel shows
             pcall(ns.ShapePreview.Sync, ns.ShapePreview, false)
         end
+        -- the Show Target Anchor orb (Anchor.lua) only lives while the panel is up
+        if ns.Anchor then
+            pcall(ns.Anchor.Hide, ns.Anchor)
+        end
     end)
     return panel
 end
@@ -447,6 +451,95 @@ function ns.commands.options()
         return
     end
     openNow()
+end
+
+-- True when the Settings window is open on our own category (our canvas panel is only shown then).
+function Options.IsPanelOpen()
+    local panel = Options.panel
+    if not (panel and panel:IsShown() and SettingsPanel and SettingsPanel:IsShown()) then
+        return false
+    end
+    return true
+end
+
+-- Closing the Settings window from addon code can be blocked (or taint the UIPanel manager) in combat, so don't try
+-- then. Close(true) is skipTransitionBackToOpeningPanel: without it Blizzard goes on to ToggleGameMenu, whose protected
+-- calls (SpellStopCasting, ClearTarget) raise ADDON_ACTION_FORBIDDEN from our call path.
+-- Returns false when it refused (combat), true when it closed or tried to.
+function Options.ClosePanel()
+    if InCombatLockdown and InCombatLockdown() then
+        ns.Print("can't close the options in combat")
+        return false
+    end
+    if SettingsPanel and type(SettingsPanel.Close) == "function"
+        and pcall(SettingsPanel.Close, SettingsPanel, true) then
+        return true
+    end
+    if HideUIPanel then
+        pcall(HideUIPanel, SettingsPanel)
+    end
+    return true
+end
+
+-- The Arrival tab's "Pick XP bar frame". The settings window would cover the bar, so (out of combat) it closes while
+-- the picker is armed and comes back on the Arrival tab when picking ends, however it ends (click, refused click,
+-- right-click, Esc, or the picker failing to arm). The Show Target Anchor orb is hidden meanwhile and restored after.
+-- In combat the window can't be closed, so only the picker arms.
+do
+    local watcher, pending -- pending = { reopen, anchor } while a pick is being waited on
+
+    local function finish()
+        local p = pending
+        pending = nil
+        if watcher then
+            watcher:SetScript("OnUpdate", nil)
+        end
+        if not p then
+            return
+        end
+        if p.reopen then
+            pcall(Options.SelectTab, Options, "Arrival")
+            pcall(ns.commands.options)
+        end
+        -- a reopen in combat waits for combat to end (ns.commands.options); don't leave the orb floating meanwhile
+        local deferred = p.reopen and InCombatLockdown and InCombatLockdown()
+        if p.anchor and ns.Anchor and not deferred then
+            pcall(ns.Anchor.Show, ns.Anchor)
+        end
+    end
+
+    local function onWatch()
+        if not ns.Target:IsPicking() then
+            finish()
+        end
+    end
+
+    function Options.PickXPBar()
+        if pending then
+            pcall(ns.commands.pick, "") -- already waiting (the window stayed open in combat): just re-arm
+            return
+        end
+        local wasOpen = Options.IsPanelOpen()
+        local anchorWas = ns.Anchor ~= nil and ns.Anchor:IsShown() == true
+        local reopen = false
+        if wasOpen and not (InCombatLockdown and InCombatLockdown()) then
+            reopen = Options.ClosePanel() == true
+        end
+        if anchorWas then
+            pcall(ns.Anchor.Hide, ns.Anchor)
+        end
+        pending = { reopen = reopen, anchor = anchorWas }
+        pcall(ns.commands.pick, "")
+        if not ns.Target:IsPicking() then
+            finish() -- it didn't arm: put everything back at once
+            return
+        end
+        if not watcher then
+            watcher = CreateFrame("Frame")
+            Options.pickWatcher = watcher
+        end
+        watcher:SetScript("OnUpdate", onWatch)
+    end
 end
 
 table.insert(ns.statusProviders, function()

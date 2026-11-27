@@ -446,7 +446,7 @@ def chain(m5, names):
 def test_pick_arms_and_prints_prompt(m5):
     assert not armed(m5)
     m5.slash("pick")
-    assert armed(m5) and "Click the XP bar (right-click to cancel)" in m5.say()[-1]
+    assert armed(m5) and "Click the XP bar (right-click or Esc to cancel)" in m5.say()[-1]
     assert m5.ns.Target.IsPicking(m5.ns.Target)
 
 
@@ -513,14 +513,12 @@ def test_pick_ignores_other_buttons(m5):
     assert m5.db.targetFrame == "Whatever"
 
 
-def test_pick_times_out_after_15s(m5):
+def test_pick_has_no_time_limit(m5):
     m5.slash("pick")
-    m5.stub.tick(14.9)
-    assert armed(m5)
-    m5.stub.tick(0.2)
-    assert not armed(m5) and "timed out" in m5.say()[-1]
-    assert m5.ns.Target.pickFrame.scripts.OnUpdate is None
-    assert not m5.ns.Target.IsPicking(m5.ns.Target)
+    m5.run(60)  # a minute of frames: still waiting for the click
+    assert armed(m5) and m5.ns.Target.IsPicking(m5.ns.Target)
+    assert m5.ns.Target.pickFrame.scripts.OnUpdate is not None
+    assert "timed out" not in m5.say()[-1]
 
 
 def test_pick_is_idle_when_unarmed_and_after_a_pick(m5):

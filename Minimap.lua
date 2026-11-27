@@ -36,29 +36,14 @@ local function stateText()
     return settings().enabled and "orbs on" or "orbs off"
 end
 
--- True when the Settings window is open on our own category (our canvas panel is only shown then).
+-- True when the Settings window is open on our own category; closing it lives in Options.lua (the picker uses both).
 local function optionsOpen()
-    local panel = ns.Options and ns.Options.panel
-    if not (panel and panel:IsShown() and SettingsPanel and SettingsPanel:IsShown()) then
-        return false
-    end
-    return true
+    return ns.Options ~= nil and ns.Options.IsPanelOpen() == true
 end
 
--- Closing the Settings window from addon code can be blocked (or taint the UIPanel manager) in combat, so don't try
--- then. Close(true) is skipTransitionBackToOpeningPanel: without it Blizzard goes on to ToggleGameMenu, whose protected
--- calls (SpellStopCasting, ClearTarget) raise ADDON_ACTION_FORBIDDEN from our call path.
 local function closeOptions()
-    if InCombatLockdown and InCombatLockdown() then
-        ns.Print("can't close the options in combat")
-        return
-    end
-    if SettingsPanel and type(SettingsPanel.Close) == "function"
-        and pcall(SettingsPanel.Close, SettingsPanel, true) then
-        return
-    end
-    if HideUIPanel then
-        pcall(HideUIPanel, SettingsPanel)
+    if ns.Options then
+        ns.Options.ClosePanel()
     end
 end
 

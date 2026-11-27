@@ -75,7 +75,7 @@ back with `/xporbs minimap on` or the "Show minimap button" option).
 | `/xporbs wide on\|off` | Turn the zoom-scaled spread on or off (on by default). |
 | `/xporbs unknown wide\|off` | Where orbs start when the mob's position is unknown: `wide` (the default) spreads them over an area that scales with camera zoom, `off` starts them at one point. |
 | `/xporbs pop on\|off` | Shortcut: `on` sets Popstream, `off` sets Direct Stream. |
-| `/xporbs pick` | Arm the frame picker, then left-click the XP bar (it also works on bars that ignore the mouse). Right-click or wait 15 s to cancel. |
+| `/xporbs pick` | Arm the frame picker, then left-click the XP bar (it also works on bars that ignore the mouse). Right-click or Esc cancels (no time limit). |
 | `/xporbs pick FrameName` | Set the XP bar by frame name, for example `/xporbs pick EQOL_XPBar`. Find a name with `/fstack`. |
 | `/xporbs pick clear` | Forget the picked frame and go back to auto-detection. |
 | `/xporbs setup` | Open the XP bar setup window: pick the bar, set the glow shape and landing offset, and test. |
@@ -98,8 +98,9 @@ The panel has these sections, most-used first:
   arrive after a set time, or Constant speed, where they always move at the same speed) with its Flight time or Flight
   speed slider,
   the kill style and the zoom-scaled spread.
-- **Arrival:** the XP bar frame and its picker, the shape of the target frame, a landing offset, and the arrival glow
-  with its intensity.
+- **Arrival:** the XP bar frame and its picker (the options step aside while you pick), a Show Target Anchor button
+  that parks one orb where orbs land, the shape of the target frame, a landing offset, and the arrival glow with its
+  intensity.
 - **Sound:** the arrival chime with its sound (Glass, Coin, Swish or Pixel) and volume.
 
 The panel also has a reset button. To try your settings, use the Test Kill button on the test target, below.
@@ -349,6 +350,7 @@ OptionsLook.lua      the Look tab
 OptionsPages.lua     the General, Sound, Flight and Arrival tabs
 Options.lua          settings panel shell: tab strip, scroll frame, footer, /xporbs options
 ShapePreview.lua     the orb preview window above the test target (follows the panel)
+Anchor.lua           the Show Target Anchor orb: one idle orb where orbs would land
 Minimap.lua          minimap button (LibDBIcon) and the addon-compartment entry
 logic/               pure Lua: XPParse, OrbMath, KillMatcher, MobEstimate, Engaged, Chime (no WoW globals)
 Libs/                embedded libraries for the minimap button, unmodified (sources and licences in Libs/README.md)

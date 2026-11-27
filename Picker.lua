@@ -15,11 +15,14 @@ local parsePick, resolvePath = internal.parsePick, internal.resolvePath
 
 -- ---------------------------------------------------------------- /xporbs pick
 
-local PICK_TIMEOUT = 15 -- seconds the picker stays armed
 local PICK_DEPTH = 40
+local CATCHER_NAME = "XPOrbsPickCatcher" -- named so UISpecialFrames can close it with Esc
 local PICK_HL_STEP = 0.06 -- highlight refresh interval (about 16 Hz)
-local picking, pickElapsed, hlElapsed = false, 0, 0
+local picking, hlElapsed = false, 0
 local pickFrame
+-- A small frame shown only while armed: Esc hides it (UISpecialFrames), and its OnHide cancels the pick. That way the
+-- picker never has to capture the keyboard.
+local catcher
 -- the highlight frame, its name label, the frame it currently covers, and a frame that refused to anchor
 local highlight, highlightLabel, highlightFor, highlightBad
 
@@ -585,6 +588,9 @@ local function disarm(msg)
         pcall(pickFrame.UnregisterEvent, pickFrame, "GLOBAL_MOUSE_DOWN")
         pickFrame:SetScript("OnUpdate", nil)
     end
+    if catcher then
+        pcall(catcher.Hide, catcher) -- picking is already false: its OnHide does nothing
+    end
     if msg then
         ns.Print(msg)
     end
@@ -632,11 +638,6 @@ end
 
 local function onPickUpdate(_, dt)
     dt = type(dt) == "number" and dt or 0
-    pickElapsed = pickElapsed + dt
-    if pickElapsed >= PICK_TIMEOUT then
-        disarm("pick timed out")
-        return
-    end
     hlElapsed = hlElapsed + dt
     scanElapsed = scanElapsed + dt
     if hlElapsed >= PICK_HL_STEP then
@@ -645,7 +646,36 @@ local function onPickUpdate(_, dt)
     end
 end
 
--- Arms the picker: the next left click saves the named frame under the mouse. Returns true when armed.
+-- Esc closes the catcher by its name; added once.
+local function registerCatcher()
+    if type(UISpecialFrames) ~= "table" then
+        return
+    end
+    for _, name in ipairs(UISpecialFrames) do
+        if name == CATCHER_NAME then
+            return
+        end
+    end
+    table.insert(UISpecialFrames, CATCHER_NAME)
+end
+
+local function ensureCatcher()
+    if catcher then
+        return
+    end
+    catcher = CreateFrame("Frame", CATCHER_NAME)
+    catcher:Hide()
+    catcher:SetScript("OnHide", function()
+        if picking then
+            disarm("pick cancelled")
+        end
+    end)
+    Target.pickCatcher = catcher
+    registerCatcher()
+end
+
+-- Arms the picker: the next left click saves the named frame under the mouse. It stays armed until a click, a
+-- right-click or Esc (no time limit). Returns true when armed.
 function Target:StartPick()
     if not pickFrame then
         pickFrame = CreateFrame("Frame")
@@ -656,10 +686,13 @@ function Target:StartPick()
         ns.Print("pick: picking isn't available on this client (set the frame another way or leave it on auto)")
         return false
     end
-    picking, pickElapsed, hlElapsed, scanElapsed = true, 0, PICK_HL_STEP, PICK_SCAN_STEP
+    picking, hlElapsed, scanElapsed = true, PICK_HL_STEP, PICK_SCAN_STEP
     pcall(ensureHighlight)
     pickFrame:SetScript("OnUpdate", onPickUpdate)
-    ns.Print("Click the XP bar (right-click to cancel)")
+    if pcall(ensureCatcher) then
+        pcall(catcher.Show, catcher)
+    end
+    ns.Print("Click the XP bar (right-click or Esc to cancel)")
     return true
 end
 

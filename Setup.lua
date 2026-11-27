@@ -276,7 +276,7 @@ local function closeWindow()
 end
 
 -- Pick XP bar: hide the window so the bar is clickable, arm the picker, and show the window again when picking ends
--- (click, right-click or timeout). The watcher's OnUpdate removes itself the moment the picker is no longer armed.
+-- (click, right-click or Esc). The watcher's OnUpdate removes itself the moment the picker is no longer armed.
 local function onPickWatch()
     if Target:IsPicking() then
         return
