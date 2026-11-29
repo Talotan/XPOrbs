@@ -113,7 +113,7 @@ def test_the_general_groups_and_height(m):
     assert row_y(m, "accountCaption") == 222 and m.opt.rows.accountCaption.height == 20
     assert [row_y(m, k) for k in ("minimap", "debug", "copyStatus")] == [246, 274, 304]
     assert m.opt.tabHeights.General == row_y(m, "copyStatus") + 28 + 16 == 348
-    assert m.opt.CONTENT_H == m.opt.tabHeights.Look == 484
+    assert m.opt.CONTENT_H == m.opt.tabHeights.Look == 468
 
 
 def test_the_captions_are_grey_highlight_font_text_that_follows_the_profile(m):

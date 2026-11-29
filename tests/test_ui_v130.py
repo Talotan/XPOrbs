@@ -86,7 +86,7 @@ def test_content_height_fits_the_last_row_exactly(env):
     assert row_y(m, "debug") == row_y(m, "minimap") + 28 == 274
     assert row_y(m, "copyStatus") == row_y(m, "debug") + 30
     assert m.opt.tabHeights.General == row_y(m, "copyStatus") + 28 + 16 == 348
-    assert m.opt.CONTENT_H == max(m.opt.tabHeights.values()) == 484
+    assert m.opt.CONTENT_H == max(m.opt.tabHeights.values()) == 468
     assert m.opt.child.height == m.opt.tabHeights.General
 
 

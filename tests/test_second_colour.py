@@ -542,4 +542,4 @@ def test_the_max_orbs_row_moves_up_when_the_share_slider_is_hidden(look):
 
 
 def test_the_look_tab_height(look):
-    assert look.opt.tabHeights.Look == 484 <= 500
+    assert look.opt.tabHeights.Look == 468 <= 500

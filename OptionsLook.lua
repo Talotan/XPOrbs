@@ -378,7 +378,9 @@ local function buildLook(y)
             capRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -wantY)
         end
     end
-    return y + 32
+    -- the content adds 16 px of its own, so this ends it flush with the Max orbs row (32 px): any taller and the tab
+    -- grows a scroll bar in game
+    return y + 16
 end
 
 kit.pages.Look = buildLook
