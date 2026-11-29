@@ -198,6 +198,7 @@ end
 -- Splitting them keeps every function well under Lua 5.1's 60-upvalue limit.
 
 local function buildGeneral(y)
+    y = kit.profileRows(y) -- the profile picker, its caption and the rule under it
     for _, c in ipairs({
         { "enabled", "Enabled" },
         { "showAtMax", "Orbs at max level", { tip = MAX_TIP } },
@@ -207,6 +208,15 @@ local function buildGeneral(y)
         checkbox(y, c[1], c[2], c[3])
         y = y + 28
     end
+    return y
+end
+
+-- The settings that are the same in every profile: a rule and caption, then the minimap button; returns the y of the
+-- Debug log row under it.
+local function buildAccountGroup(y)
+    kit.rule(y + 8, "account")
+    kit.caption(y + 14, "accountCaption", "Same in every profile", LABEL_X)
+    y = y + 38 -- 4 px under the caption
     checkbox(y, "minimap", "Show minimap button", {
         get = function()
             return not account().minimap.hide
@@ -595,9 +605,9 @@ local function buildDebug(y)
     return y + 58
 end
 
--- The Debug log row closes the General tab after a 12 px gap.
+-- The Debug log row and the Bug report row close the General tab, under the minimap button.
 kit.pages.General = function(y)
-    return buildDebug(buildGeneral(y) + 12)
+    return buildDebug(buildAccountGroup(buildGeneral(y)))
 end
 kit.pages.Sound = buildSound
 kit.pages.Flight = buildFlight

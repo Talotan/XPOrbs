@@ -286,6 +286,13 @@ function CreateFrame(kind, name, parent, template)
                 end
                 return entry
             end
+            -- a plain menu button (profiles' "Copy from..."): text and the callback a pick runs
+            root.buttons = {}
+            function root:CreateButton(text, onClick)
+                local entry = { text = text, onClick = onClick }
+                self.buttons[#self.buttons + 1] = entry
+                return entry
+            end
             self.menuRoot = root
             if self.menuGen then
                 self.menuGen(self, root)
@@ -331,8 +338,9 @@ for _, name in ipairs({
         self.calls[name] = { ... }
     end
 end
-function fm:CreateFontString()
+function fm:CreateFontString(_, _, template)
     local fs = CreateFrame("FontString")
+    fs.fontTemplate = template
     fs.parentFrame = self
     return fs
 end
@@ -501,7 +509,8 @@ end
 -- ---------------------------------------------------------------- v0.13 extensions
 -- scroll frames, enable/disable, edit boxes, tooltip, static popups, atlas, class colours.
 for _, name in ipairs({ "SetHighlightTexture", "EnableMouseWheel", "SetMovable", "RegisterForDrag", "SetClampedToScreen",
-    "StartMoving", "StopMovingOrSizing", "RegisterForClicks", "SetAutoFocus", "SetMaxLetters" }) do
+    "StartMoving", "StopMovingOrSizing", "RegisterForClicks", "SetAutoFocus", "SetMaxLetters", "SetMotionScriptsWhileDisabled",
+    "SetDefaultText", "OverrideText" }) do
     fm[name] = function(self, ...)
         self.calls = self.calls or {}
         self.calls[name] = { ... }
@@ -621,9 +630,57 @@ GameTooltip = {
 
 stub.popups = {}
 StaticPopupDialogs = {}
-function StaticPopup_Show(name)
+-- Like the 12.x client: returns the dialog frame (text_arg1 / text_arg2 / data set, the formatted text kept, an edit box
+-- reachable ONLY through GetEditBox when the dialog has one) after running OnShow(dialog, data). stub.popupDialog is the
+-- last one. stub.popupAccept / popupEnter / popupEscape play the player's Create click, Enter and Escape.
+function StaticPopup_Show(name, arg1, arg2, data)
     stub.popups[#stub.popups + 1] = name
-    return true
+    local info = StaticPopupDialogs[name]
+    if not info then
+        return nil
+    end
+    local dialog = CreateFrame("Frame")
+    dialog.which, dialog.info, dialog.data, dialog.text_arg1, dialog.text_arg2 = name, info, data, arg1, arg2
+    dialog.formattedText = string.format(info.text or "", arg1 or "", arg2 or "")
+    -- the text line: reachable through GetTextFontString (12.x) and .Text; StaticPopup_Resize re-fits the frame
+    dialog.Text = CreateFrame("FontString")
+    dialog.Text.text = dialog.formattedText
+    function dialog:GetTextFontString()
+        return self.Text
+    end
+    if info.hasEditBox then
+        local eb = CreateFrame("EditBox")
+        eb.createdParent = dialog
+        eb.maxLetters = info.maxLetters
+        function dialog:GetEditBox()
+            return eb
+        end
+    end
+    stub.popupDialog = dialog
+    if info.OnShow then
+        info.OnShow(dialog, data)
+    end
+    return dialog
+end
+stub.popupResizes = {}
+function StaticPopup_Resize(dialog, which)
+    stub.popupResizes[#stub.popupResizes + 1] = { dialog = dialog, which = which }
+end
+function stub.popupAccept(dialog)
+    local info = dialog.info
+    local keepOpen = info.OnAccept and info.OnAccept(dialog, dialog.data)
+    if not keepOpen then
+        dialog:Hide()
+    end
+    return keepOpen
+end
+function stub.popupEnter(dialog)
+    local eb = dialog:GetEditBox()
+    return dialog.info.EditBoxOnEnterPressed(eb, dialog.data)
+end
+function stub.popupEscape(dialog)
+    local eb = dialog:GetEditBox()
+    return dialog.info.EditBoxOnEscapePressed(eb, dialog.data)
 end
 
 stub.atlases = { ["transmog-icon-revert"] = { width = 20, height = 20 } }

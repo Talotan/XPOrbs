@@ -43,6 +43,7 @@ OPTIONS_FILES = [
     "OptionsKit.lua",
     "ColourPicker.lua",
     "OptionsLook.lua",
+    "OptionsProfiles.lua",
     "OptionsPages.lua",
     "Options.lua",
 ]

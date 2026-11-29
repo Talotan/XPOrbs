@@ -90,7 +90,7 @@ back with `/xporbs minimap on` or the "Show minimap button" option).
 
 The panel has these sections, most-used first:
 
-- **General:** enable, orbs at max level, quest bursts, exploration bursts, the minimap button and the debug log.
+- **General:** the Profile picker (see below), enable, orbs at max level, quest bursts, exploration bursts, the minimap button and the debug log.
 - **Look:** the orb shape dropdown and, in a box under it, that shape's own size, quantity multiplier, opacity and extras
   (Overlap Type, Sparkle, Pulsing, Crackle speed); then the trail and its opacity, orb colour (or your class colour),
   rested orb colour (a tickbox and a swatch in one row) and the maximum orbs per burst.
@@ -103,7 +103,15 @@ The panel has these sections, most-used first:
   flashes the arrival glow there, a landing offset, and the arrival glow with its intensity.
 - **Sound:** the arrival chime with its sound (Glass, Coin, Swish or Pixel) and volume.
 
-The panel also has a reset button. To try your settings, use the Test Kill button on the test target, below.
+The panel also has a **Reset this profile** button. To try your settings, use the Test Kill button on the test target, below.
+
+**Profiles.** Your settings are stored in profiles, and each character remembers which one it uses. Every character
+starts on the shared **Default** profile, so a new character looks like your others. Pick another profile from the
+**Profile** dropdown at the top of General. **New** makes a copy of the current profile under a name you type and switches
+to it, **Copy from...** replaces the current profile's settings with a copy of another one (it asks first), and
+**Delete** removes the current profile (it asks first, and the characters that used it go back to Default; Default itself
+can't be deleted). The minimap button, the zoom calibration and the debug log are the same in every profile, and
+**Reset this profile** and `/xporbs reset` only reset the profile you are using.
 
 While the XP Orbs options are open, two small windows sit to the right of them. The Preview shows stationary orbs with
 your current look: 8 at the default quantity multiplier of 100 %, from 2 at 25 % up to 24 at 300 %, laid out as a

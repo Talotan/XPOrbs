@@ -40,6 +40,7 @@ Sources.lua
 OptionsKit.lua
 ColourPicker.lua
 OptionsLook.lua
+OptionsProfiles.lua
 OptionsPages.lua
 Options.lua
 StatusWindow.lua

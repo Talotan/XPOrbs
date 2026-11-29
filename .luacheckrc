@@ -37,6 +37,7 @@ read_globals = {
     "GetRealmName",
     "UNKNOWNOBJECT",
     "strlenutf8",
+    "StaticPopup_Resize",
     "UnitIsDead",
     "UnitHealth",
     "UnitCanAttack",

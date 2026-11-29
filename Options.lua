@@ -21,10 +21,16 @@ local function registerPopup()
         return false
     end
     StaticPopupDialogs[POPUP] = {
-        text = "Reset all of this profile's XPOrbs settings, on every tab, to their defaults?",
+        -- the profile's name is a format argument (text_arg1), never part of the text: a name may contain a %
+        text = 'Reset every XP Orbs setting in the profile "%s" to default? Characters sharing it change too.',
         button1 = "Reset",
         button2 = "Cancel",
-        OnAccept = function()
+        OnAccept = function(self, data)
+            data = data or (self and self.data)
+            if type(data) ~= "table" or data.profile ~= ns.Profiles.Current() then
+                ns.Print("profile: the current profile changed, so nothing was reset")
+                return
+            end
             pcall(ns.commands.reset)
         end,
         timeout = 0,
@@ -37,7 +43,8 @@ end
 
 local function confirmReset()
     if StaticPopup_Show and type(StaticPopupDialogs) == "table" and StaticPopupDialogs[POPUP] then
-        if pcall(StaticPopup_Show, POPUP) then
+        local profile = ns.Profiles.Current()
+        if pcall(StaticPopup_Show, POPUP, profile, nil, { profile = profile }) then
             return
         end
     end
@@ -334,7 +341,7 @@ local function build()
     local resetAll = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     resetAll:SetSize(160, 22)
     resetAll:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", HEADER_X + RULE_W - 160, 11)
-    resetAll:SetText("Reset all to default")
+    resetAll:SetText("Reset this profile")
     resetAll:SetScript("OnClick", confirmReset)
     Options.resetAll = resetAll
     registerPopup()

@@ -361,9 +361,9 @@ def test_reset_restores_defaults_and_refreshes_controls(m5):
     m5.account.log = m5.lua.table_from(["x"])
     show(m5)
     assert ctl(m5, "cap").value == 10
-    m5.stub.click(buttons(m5)["Reset all to default"])  # v0.13: footer button, asks first
+    m5.stub.click(buttons(m5)["Reset this profile"])  # v0.13: footer button, asks first
     assert m5.db.cap == 10
-    m5.G.StaticPopupDialogs["XPORBS_RESET_ALL"].OnAccept()
+    m5.stub.popupAccept(m5.stub.popupDialog)
     assert (m5.db.density, m5.db.cap, m5.db.trail, m5.db.style) == (
         100,
         40,

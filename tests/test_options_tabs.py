@@ -3,7 +3,7 @@
 import itertools
 
 import pytest
-from test_m5 import build, ctl, show
+from test_m5 import build, buttons, ctl, show
 from test_v013 import no_template
 
 NAMES = ["General", "Sound", "Look", "Flight", "Arrival"]
@@ -109,7 +109,7 @@ def test_heights_and_content_h(m):
     assert o.CONTENT_H == max(h.values())
     for n in NAMES:
         assert o.tabChildren[n].height == h[n] and o.tabChildren[n].width == 584
-    assert h["General"] == 234 and h["Sound"] == 112 and h["Look"] == 422 and h["Flight"] == 446 and o.CONTENT_H == h["Flight"]
+    assert h["General"] == 348 and h["Sound"] == 112 and h["Look"] == 422 and h["Flight"] == 446 and o.CONTENT_H == h["Flight"]
 
 
 def test_refresh_updates_a_control_on_a_hidden_tab(m):
@@ -128,8 +128,8 @@ def test_reset_all_resets_a_value_on_a_hidden_tab(m):
     m.opt.Refresh(m.opt)
     assert ctl(m, "glow").checked is False  # Arrival tab, not visible
     default_volume = m.ns.defaults.soundVolume
-    dlg = m.G.StaticPopupDialogs["XPORBS_RESET_ALL"]
-    dlg.OnAccept()
+    m.stub.click(buttons(m)["Reset this profile"])
+    m.stub.popupAccept(m.stub.popupDialog)
     assert m.db.glow is True and m.db.soundVolume == default_volume
     assert ctl(m, "glow").checked is True
 
@@ -200,7 +200,7 @@ def test_scroll_bar_hides_when_the_tab_fits(m):
     o = m.opt
     bar = m.lua.eval("CreateFrame")("Frame")
     o.scroll.ScrollBar = bar
-    # General is 204 px tall, Flight 446
+    # General is 348 px tall, Flight 446
     o.scroll.SetSize(o.scroll, 600, 500)
     o.SelectTab(o, "General")
     assert not bar.IsShown(bar)

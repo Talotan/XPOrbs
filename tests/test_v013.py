@@ -297,11 +297,11 @@ def test_scroll_frame_without_any_template_still_scrolls(env):
 @pytest.mark.parametrize(
     "key,y",
     [
-        ("enabled", 8),
-        ("showAtMax", 36),
-        ("questBursts", 64),
-        ("exploreBursts", 92),
-        ("minimap", 120),
+        ("enabled", 96),
+        ("showAtMax", 124),
+        ("questBursts", 152),
+        ("exploreBursts", 180),
+        ("minimap", 246),
         ("sound", 8),
         ("soundVoice", 36),
         ("soundVolume", 64),
@@ -325,7 +325,7 @@ def test_scroll_frame_without_any_template_still_scrolls(env):
         ("targetFrame", 8),
         ("glowShape", 108),
         ("glow", 308),  # the Aim at row (68 px) sits above the offsets
-        ("debug", 160),
+        ("debug", 274),
     ],
 )
 def test_row_positions_follow_the_spec(m, key, y):
@@ -377,12 +377,12 @@ def test_labels_are_in_the_label_column_controls_in_the_control_column(m):
 
 def test_the_title_is_fixed_and_the_footer_buttons_are_on_the_panel(m):
     b = buttons(m)
-    assert set(b) >= {"Reset all to default", "Pick XP bar frame"}
+    assert set(b) >= {"Reset this profile", "Pick XP bar frame"}
     assert (
         "Test Kill" not in b
     )  # it moved under the Test target window (Preview.lua) until the panel is shown
-    assert raw(m)(b["Reset all to default"].createdParent, m.opt.panel)
-    assert (b["Reset all to default"].width, b["Reset all to default"].height) == (
+    assert raw(m)(b["Reset this profile"].createdParent, m.opt.panel)
+    assert (b["Reset this profile"].width, b["Reset this profile"].height) == (
         160,
         22,
     )
@@ -810,12 +810,17 @@ def test_reset_all_asks_first_then_resets_on_accept(m):
     m.account.debug = True
     m.account.log = m.lua.table_from(["x"])
     show(m)
-    m.stub.click(buttons(m)["Reset all to default"])
+    m.stub.click(buttons(m)["Reset this profile"])
     assert list(m.stub.popups.values()) == ["XPORBS_RESET_ALL"]
     assert m.db.cap == 10  # nothing changed yet
     dlg = m.G.StaticPopupDialogs["XPORBS_RESET_ALL"]
-    assert "Reset all" in dlg.text and dlg.button1 and dlg.button2
-    dlg.OnAccept()
+    assert (
+        dlg.text
+        == 'Reset every XP Orbs setting in the profile "%s" to default? Characters sharing it change too.'
+    )
+    assert dlg.button1 and dlg.button2
+    assert m.stub.popupDialog.text_arg1 == "Default"  # the profile is a format argument, never in the text
+    m.stub.popupAccept(m.stub.popupDialog)
     assert (m.db.density, m.db.cap, m.db.style, m.db.glow, m.db.classColor) == (
         100,
         40,
@@ -835,7 +840,7 @@ def test_reset_all_asks_first_then_resets_on_accept(m):
 def test_reset_all_without_the_popup_api_prints_a_hint_and_changes_nothing(env):
     m = build(env, pre=lambda e: setattr(e.G, "StaticPopup_Show", None))
     m.db.cap = 10
-    m.stub.click(buttons(m)["Reset all to default"])
+    m.stub.click(buttons(m)["Reset this profile"])
     assert m.db.cap == 10 and "/xporbs reset" in m.say()[-1]
 
 
