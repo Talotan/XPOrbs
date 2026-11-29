@@ -130,7 +130,35 @@ local function deepFill(target, source)
     end
 end
 
-local SCHEMA = 7
+local SCHEMA = 8
+
+-- Schema 8 splits XPOrbsDB in two. The ACCOUNT keys stay at the root and are shared by every character; every other
+-- setting lives in a profile (XPOrbsDB.profiles[name]), and each character points at one (XPOrbsDB.profileKeys).
+-- ns.account is the root, ns.db is the ACTIVE profile (so nearly every reader still says ns.db.<setting>).
+-- ns.defaults stays one table: a profile is filled with its non-account entries, the root with the account ones.
+local ACCOUNT_KEYS = {
+    version = true, profiles = true, profileKeys = true, minimap = true, setupDismissed = true, debug = true,
+    log = true, zoomPoints = true, zoomA = true, zoomB = true, zoomMin = true, bench = true,
+}
+ns.ACCOUNT_KEYS = ACCOUNT_KEYS
+local DEFAULT_PROFILE = "Default"
+ns.DEFAULT_PROFILE = DEFAULT_PROFILE
+
+-- deepFill for one half of ns.defaults: the account keys (account = true) or every other key.
+local function fillDefaults(target, account)
+    for key, value in pairs(ns.defaults) do
+        if (ACCOUNT_KEYS[key] == true) == account then
+            if type(value) == "table" then
+                if type(target[key]) ~= "table" then
+                    target[key] = {}
+                end
+                deepFill(target[key], value)
+            elseif target[key] == nil then
+                target[key] = value
+            end
+        end
+    end
+end
 
 -- Kill styles (schema 6): three archetypes, Popstream with a Nameplate / Direct sub-choice. Every name a save, a slash
 -- command or a test may hold -> { style, popMode (nil: keep the current one), true: switch Zoom-scaled spread on }.
@@ -387,9 +415,10 @@ local function migrate(db)
 end
 
 local BOOLEANS = {
-    "enabled", "classColor", "restedTint", "trail", "questBursts", "exploreBursts", "showAtMax", "debug", "glow",
-    "sound", "zoomAnchor", "zoomSpread", "setupDismissed", "previewCluster",
+    "enabled", "classColor", "restedTint", "trail", "questBursts", "exploreBursts", "showAtMax", "glow",
+    "sound", "zoomAnchor", "zoomSpread", "previewCluster",
 }
+local ACCOUNT_BOOLEANS = { "debug", "setupDismissed" }
 local ZOOM_RANGES = { zoomA = { -100, 300 }, zoomB = { 0, 3000 }, zoomMin = { 0.5, 10 } }
 ns.ZOOM_POINTS_MAX = ZOOM_POINTS_MAX
 ns.zoomRanges = ZOOM_RANGES -- { min, max } per key; Calib.lua clamps fitted values with these
@@ -412,9 +441,52 @@ local function validColour(colour)
     return true
 end
 
--- Forces every saved setting into a form the renderer can use: numbers clamped to their slider range (a non-number
--- becomes the default), colours three numbers in 0..1, enums one of their allowed words, flags real booleans. Never
--- throws and never touches the version, the log or unknown keys.
+-- The account half of sanitize (the root of XPOrbsDB): the minimap table, the zoom calibration and the two flags.
+local function sanitizeAccount(db)
+    local defaults = ns.defaults
+    for _, key in ipairs(ACCOUNT_BOOLEANS) do
+        if type(db[key]) ~= "boolean" then
+            db[key] = defaults[key]
+        end
+    end
+    if type(db.minimap) ~= "table" then
+        db.minimap = { hide = defaults.minimap.hide }
+    elseif type(db.minimap.hide) ~= "boolean" then
+        db.minimap.hide = defaults.minimap.hide -- other keys (LibDBIcon's minimapPos) are left alone
+    end
+    -- Saved settings that still hold the three old untouched defaults were never calibrated: give them the fitted
+    -- curve. Any other combination is the player's own and stays (no schema bump needed).
+    if db.zoomA == 10 and db.zoomB == 500 and db.zoomMin == 2 then
+        db.zoomA, db.zoomB, db.zoomMin = defaults.zoomA, defaults.zoomB, defaults.zoomMin
+    end
+    for key, range in pairs(ZOOM_RANGES) do
+        local value = db[key]
+        if type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge then
+            db[key] = math.max(range[1], math.min(range[2], value))
+        else
+            db[key] = defaults[key]
+        end
+    end
+    local points, clean = db.zoomPoints, {}
+    if type(points) == "table" then
+        for _, point in ipairs(points) do
+            local zoom, offset = type(point) == "table" and point.z, type(point) == "table" and point.off
+            -- finite numbers only (x ~= x is the NaN test), zoom positive
+            if type(zoom) == "number" and zoom == zoom and zoom > 0 and zoom ~= math.huge
+                and type(offset) == "number" and offset == offset and math.abs(offset) ~= math.huge then
+                clean[#clean + 1] = { z = zoom, off = offset }
+            end
+        end
+    end
+    while #clean > ZOOM_POINTS_MAX do
+        table.remove(clean, 1) -- oldest dropped
+    end
+    db.zoomPoints = clean
+end
+
+-- Forces every saved setting of a PROFILE into a form the renderer can use: numbers clamped to their slider range (a
+-- non-number becomes the default), colours three numbers in 0..1, enums one of their allowed words, flags real
+-- booleans. Never throws and never touches unknown keys. (The account keys: sanitizeAccount.)
 local function sanitize(db)
     local defaults, Snap = ns.defaults, ns.OrbMath.Snap
     for key, range in pairs(ns.ranges) do
@@ -514,39 +586,6 @@ local function sanitize(db)
             db[key] = defaults[key]
         end
     end
-    if type(db.minimap) ~= "table" then
-        db.minimap = { hide = defaults.minimap.hide }
-    elseif type(db.minimap.hide) ~= "boolean" then
-        db.minimap.hide = defaults.minimap.hide -- other keys (LibDBIcon's minimapPos) are left alone
-    end
-    -- Saved settings that still hold the three old untouched defaults were never calibrated: give them the fitted
-    -- curve. Any other combination is the player's own and stays (no schema bump needed).
-    if db.zoomA == 10 and db.zoomB == 500 and db.zoomMin == 2 then
-        db.zoomA, db.zoomB, db.zoomMin = defaults.zoomA, defaults.zoomB, defaults.zoomMin
-    end
-    for key, range in pairs(ZOOM_RANGES) do
-        local value = db[key]
-        if type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge then
-            db[key] = math.max(range[1], math.min(range[2], value))
-        else
-            db[key] = defaults[key]
-        end
-    end
-    local points, clean = db.zoomPoints, {}
-    if type(points) == "table" then
-        for _, point in ipairs(points) do
-            local zoom, offset = type(point) == "table" and point.z, type(point) == "table" and point.off
-            -- finite numbers only (x ~= x is the NaN test), zoom positive
-            if type(zoom) == "number" and zoom == zoom and zoom > 0 and zoom ~= math.huge
-                and type(offset) == "number" and offset == offset and math.abs(offset) ~= math.huge then
-                clean[#clean + 1] = { z = zoom, off = offset }
-            end
-        end
-    end
-    while #clean > ZOOM_POINTS_MAX do
-        table.remove(clean, 1) -- oldest dropped
-    end
-    db.zoomPoints = clean
     if db.targetFrame ~= nil and type(db.targetFrame) ~= "string" then
         db.targetFrame = nil
     end
@@ -573,24 +612,130 @@ local function migrateFlightSpeed(db)
     end
 end
 
+-- The key this character is known by in XPOrbsDB.profileKeys, or nil when it can't be told (then the character just
+-- uses Default and nothing is recorded). Mirrors AceDB-3.0 r40: on WoW Forever names are unique per REGION, a first
+-- name plus a surname ("Name Surname"); anywhere else it is "Name - Realm". Never throws, and the key is never logged
+-- or reported anywhere (players paste logs and status reports into public bug reports).
+function ns.CharacterKey()
+    local ok, key = pcall(function()
+        local secret = issecretvalue or function()
+            return false
+        end
+        local name, second
+        if UnitNameUnmodified then
+            name, second = UnitNameUnmodified("player")
+        else
+            name, second = UnitName("player")
+        end
+        if secret(name) or type(name) ~= "string" or name == "" or (UNKNOWNOBJECT and name == UNKNOWNOBJECT) then
+            return nil
+        end
+        if RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then
+            if second == nil then
+                return name
+            end
+            if secret(second) or type(second) ~= "string" then
+                return nil
+            end
+            return second == "" and name or (name .. " " .. second)
+        end
+        local realm = GetRealmName and GetRealmName()
+        if realm == nil or secret(realm) or type(realm) ~= "string" or realm == "" then
+            return nil
+        end
+        return name .. " - " .. realm
+    end)
+    return ok and key or nil
+end
+
+-- Makes profile `name` (which must exist) the active one: fills in what it lacks and sanitises it. ns.db becomes it.
+function ns.ActivateProfile(name)
+    local profile = ns.account.profiles[name]
+    fillDefaults(profile, false)
+    sanitize(profile)
+    ns.db = profile
+    ns.activeProfile = name
+    return profile
+end
+
+-- Settings a 1.4.x copy writes at the root of a schema-8 save (it knows no profiles): every non-account key it has a
+-- default for, plus the three it stores without one. They must never overwrite a profile, so they are dropped.
+local ROOT_LEFTOVERS = { targetFrame = true, colorHS = true, shapeLook = true }
+
+local function stripRootLeftovers(root)
+    for key in pairs(root) do
+        if not ACCOUNT_KEYS[key] and (ns.defaults[key] ~= nil or ROOT_LEFTOVERS[key]) then
+            root[key] = nil
+        end
+    end
+end
+
+-- A flat save (every old one, a fresh install, or a schema-8 save whose profiles are gone): everything that is not an
+-- account key moves into profiles.Default.
+local function moveIntoDefault(root)
+    local profile = {}
+    for key, value in pairs(root) do
+        if not ACCOUNT_KEYS[key] then
+            profile[key] = value
+        end
+    end
+    for key in pairs(profile) do
+        root[key] = nil
+    end
+    root.profiles = { [DEFAULT_PROFILE] = profile }
+end
+
+-- Drops what can't be a profile or a pick: non-table profiles, a missing Default, profileKeys that aren't a table or
+-- whose entries aren't string -> existing non-Default profile (Default needs no entry).
+local function repairProfiles(root)
+    local profiles = root.profiles
+    for name, profile in pairs(profiles) do
+        if type(name) ~= "string" or name == "" or type(profile) ~= "table" then
+            profiles[name] = nil
+        end
+    end
+    if profiles[DEFAULT_PROFILE] == nil then
+        profiles[DEFAULT_PROFILE] = {}
+    end
+    if type(root.profileKeys) ~= "table" then
+        root.profileKeys = {}
+    end
+    for key, name in pairs(root.profileKeys) do
+        if type(key) ~= "string" or type(name) ~= "string" or name == DEFAULT_PROFILE or profiles[name] == nil then
+            root.profileKeys[key] = nil
+        end
+    end
+end
+
 function ns:InitDB()
     if type(XPOrbsDB) ~= "table" then
         XPOrbsDB = {}
     end
-    migrate(XPOrbsDB)
-    -- exploreBursts was split off questBursts: a save that predates it keeps what the player chose for both
-    if XPOrbsDB.exploreBursts == nil and type(XPOrbsDB.questBursts) == "boolean" then
-        XPOrbsDB.exploreBursts = XPOrbsDB.questBursts
+    local root = XPOrbsDB
+    if type(root.profiles) ~= "table" then
+        -- flat: the old migrations run on the flat table exactly as they always did, then it is split
+        migrate(root)
+        -- exploreBursts was split off questBursts: a save that predates it keeps what the player chose for both
+        if root.exploreBursts == nil and type(root.questBursts) == "boolean" then
+            root.exploreBursts = root.questBursts
+        end
+        migrateLook(root)
+        migrateFlightSpeed(root)
+        moveIntoDefault(root)
+    else
+        stripRootLeftovers(root)
     end
-    migrateLook(XPOrbsDB)
-    migrateFlightSpeed(XPOrbsDB)
-    deepFill(XPOrbsDB, ns.defaults)
-    sanitize(XPOrbsDB)
+    repairProfiles(root)
+    fillDefaults(root, true)
+    sanitizeAccount(root)
     -- a save from a newer addon version keeps its number (stamping it down would make the next upgrade re-migrate)
-    if type(XPOrbsDB.version) ~= "number" or XPOrbsDB.version < SCHEMA then
-        XPOrbsDB.version = SCHEMA
+    if type(root.version) ~= "number" or root.version < SCHEMA then
+        root.version = SCHEMA
     end
-    ns.db = XPOrbsDB
+    ns.account = root
+    local key = ns.CharacterKey()
+    local name = key and root.profileKeys[key]
+    ns.ActivateProfile(name or DEFAULT_PROFILE)
 end
 
 -- True when the player is at the level cap. Unavailable APIs, errors and secret values count as "not at max".
@@ -609,7 +754,7 @@ function ns.AtMaxLevel()
 end
 
 function ns:Log(fmt, ...)
-    local db = ns.db
+    local db = ns.account
     if not db or not db.debug then
         return
     end
@@ -676,7 +821,8 @@ function commands.help()
     say("/xporbs setup - open the XP bar setup window: pick the bar, set the glow shape and landing offset, and test")
     say("/xporbs zoomanchor on|off - anchor orbs on the mob's body using the camera zoom (no arg: show state)")
     say("/xporbs calib [off|reset|fit|save] - calibrate the zoom anchor on a targeted mob")
-    say("/xporbs reset - restore default settings")
+    say("/xporbs reset - restore this profile's settings to their defaults (the minimap button, calibration and "
+        .. "other profiles are kept)")
     say("/xporbs minimap on|off - show or hide the minimap button")
     say("/xporbs options - open the settings panel")
 end
@@ -695,26 +841,32 @@ function commands.debug(arg)
         say("debug maxlevel " .. (ns.debugForceMax and "on" or "off") .. " (this session only)")
         return
     end
+    local account = ns.account
     if arg == "on" then
-        ns.db.debug = true
+        account.debug = true
     elseif arg == "off" then
-        ns.db.debug = false
+        account.debug = false
     else
-        say("usage: /xporbs debug on|off|maxlevel on|off (currently " .. (ns.db.debug and "on" or "off") .. ")")
+        say("usage: /xporbs debug on|off|maxlevel on|off (currently " .. (account.debug and "on" or "off") .. ")")
         return
     end
-    say("debug " .. (ns.db.debug and "on" or "off"))
+    say("debug " .. (account.debug and "on" or "off"))
     if ns.Options and ns.Options.Refresh then
         ns.Options:Refresh()
     end
 end
 
 -- The settings that differ from the defaults, one "dotted.path = value" line each, for the status report. Only what the
--- player changed, so the report stays short. Nothing in the database names the player. Left out: the log, the debug
--- flag (already in the first status line), the picker's remembered hues (noise) and the picked frame (its own status
--- line shows it by name; the saved token is internal).
+-- player changed, so the report stays short. It covers the active profile and the account keys. Players paste it into
+-- public bug reports and name profiles after their characters, so neither the character key nor a profile name may
+-- appear: profileKeys and profiles are skipped. Left out: the log, the debug flag (already in the first status line),
+-- the picker's remembered hues (noise) and the picked frame (its own status line shows it by name; the saved token is
+-- internal).
 do
-    local SKIP = { log = true, version = true, debug = true, bench = true, colorHS = true, targetFrame = true }
+    local SKIP = {
+        log = true, version = true, debug = true, bench = true, colorHS = true, targetFrame = true,
+        profileKeys = true, profiles = true,
+    }
     local SKIP_PATH = { ["minimap.minimapPos"] = true } -- LibDBIcon's own angle
 
     local function round3(n)
@@ -803,9 +955,20 @@ do
         end
     end
 
-    function ns.ChangedSettings(db)
+    -- `db` is the active profile; `account` (when given) adds the account keys. Only the keys that belong to each side
+    -- are looked at, so a stray key never shows twice.
+    function ns.ChangedSettings(db, account)
+        local merged = {}
+        for k, v in pairs(db) do
+            merged[k] = v
+        end
+        for k, v in pairs(account or {}) do
+            if ACCOUNT_KEYS[k] then
+                merged[k] = v
+            end
+        end
         local out = {}
-        walk("", db, ns.defaults, out)
+        walk("", merged, ns.defaults, out)
         return out
     end
 end
@@ -816,7 +979,7 @@ function ns.StatusLines()
     if not ns.db then
         ns:InitDB()
     end
-    local db = ns.db
+    local db, account = ns.db, ns.account
     local lines = {}
     local version = "?"
     if C_AddOns and C_AddOns.GetAddOnMetadata then
@@ -825,9 +988,16 @@ function ns.StatusLines()
             version = versionText
         end
     end
-    lines[#lines + 1] = "XPOrbs " .. version .. " (db schema " .. tostring(db.version) .. "), enabled="
-        .. tostring(db.enabled) .. ", debug=" .. tostring(db.debug)
-    lines[#lines + 1] = "log entries: " .. (type(db.log) == "table" and #db.log or 0)
+    lines[#lines + 1] = "XPOrbs " .. version .. " (db schema " .. tostring(account.version) .. "), enabled="
+        .. tostring(db.enabled) .. ", debug=" .. tostring(account.debug)
+    lines[#lines + 1] = "log entries: " .. (type(account.log) == "table" and #account.log or 0)
+    -- only whether this character has its own profile and how many exist: never a name
+    local profileCount = 0
+    for _ in pairs(account.profiles) do
+        profileCount = profileCount + 1
+    end
+    lines[#lines + 1] = "profile: " .. (ns.activeProfile == DEFAULT_PROFILE and DEFAULT_PROFILE or "own") .. " ("
+        .. profileCount .. (profileCount == 1 and " profile)" or " profiles)")
     for _, provider in ipairs(ns.statusProviders) do
         local ok, line = pcall(provider)
         if ok and line then
@@ -845,7 +1015,7 @@ function ns.StatusLines()
         end
     end
     lines[#lines + 1] = client
-    local changed = ns.ChangedSettings(db)
+    local changed = ns.ChangedSettings(db, account)
     if #changed == 0 then
         lines[#lines + 1] = "settings changed from default: none"
     else
@@ -872,32 +1042,15 @@ end
 -- /xporbs test, style, pop, pick, sound, setup and options are defined by OrbsCommands.lua, Picker.lua, Sound.lua,
 -- Setup.lua and Options.lua.
 
--- Restore every setting to its default. The schema version, the debug flag and the log are kept.
+-- Restore the CURRENT PROFILE's settings to their defaults (ns.Profiles.Reset). The account keys (minimap button,
+-- calibration, debug log, ...) and every other profile are not touched.
 function commands.reset()
-    local db = ns.db
-    for key in pairs(db) do
-        if key ~= "version" and key ~= "log" and key ~= "debug" and key ~= "minimap" and key ~= "bench" then
-            db[key] = nil
-        end
-    end
-    -- LibDBIcon holds the minimap table itself and writes its own minimapPos in it: only hide is reset, in place
-    if type(db.minimap) == "table" then
-        db.minimap.hide = nil
+    local ok, reason = ns.Profiles.Reset()
+    if ok then
+        say("this profile's settings reset to defaults")
     else
-        db.minimap = nil
+        say("couldn't reset: " .. tostring(reason))
     end
-    deepFill(db, ns.defaults)
-    sanitize(db)
-    if ns.Minimap then
-        ns.Minimap.Reapply()
-    end
-    if ns.Orbs and ns.Orbs.ApplyStrata then
-        ns.Orbs.ApplyStrata() -- the orb layer is back to its default
-    end
-    if ns.Options and ns.Options.Refresh then
-        ns.Options:Refresh()
-    end
-    say("settings reset to defaults")
 end
 
 SLASH_XPORBS1 = "/xporbs"

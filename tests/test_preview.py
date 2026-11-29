@@ -1028,11 +1028,11 @@ def test_a_retry_stops_once_the_model_reports_a_file(env):
 
 def test_a_retry_logs_one_debug_line(env):
     m = make(env, "blank")
-    m.ns.db.debug = True
+    m.ns.account.debug = True
     show(m)
     m.stub.runTimers()
     m.stub.runTimers()
-    log = lua_list(m.ns.db.log)
+    log = lua_list(m.ns.account.log)
     assert sum("preview model not loaded" in str(line) for line in log) == 1
 
 

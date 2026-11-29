@@ -20,7 +20,7 @@ class World:
     def __init__(self, env, **build_options):
         self.e = build(env, **build_options)
         self.ns, self.stub, self.lua = env.ns, env.stub, env.lua
-        env.db.debug = True
+        env.account.debug = True
         env.db.questBursts = True
         self.calls = self.lua.table()
         self.ns.Orbs = self.lua.eval(
@@ -54,7 +54,7 @@ class World:
         return [self.calls[i] for i in range(1, len(self.calls) + 1)]
 
     def log(self):
-        return [str(x) for x in lua_list(self.e.db.log)] if self.e.db.log else []
+        return [str(x) for x in lua_list(self.e.account.log)] if self.e.account.log else []
 
     def burst_lines(self):
         return [

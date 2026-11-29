@@ -70,7 +70,7 @@ def finish(e, limit=4000):
 
 
 def runs(e):
-    store = e.db.bench
+    store = e.account.bench
     return lua_list(store.runs) if store is not None else []
 
 
@@ -290,7 +290,7 @@ def test_bench_typical_one_rep_saves_a_complete_run(env):
     assert any("1 run(s)" in line and "Stand still" in line for line in lines)
     assert any("done, settings restored" in line for line in lines)
     assert any("typical x1:" in line for line in lines)
-    assert e.db.bench.restore is None and e.db.bench.schema == 2
+    assert e.account.bench.restore is None and e.account.bench.schema == 2
 
 
 def test_bench_with_the_profiler_adds_a_cross_check_but_never_replaces_the_timers(env):
@@ -376,7 +376,7 @@ def test_the_preset_is_applied_while_running_and_gone_after(env):
 
 def test_aoe_and_typical_use_the_defaults_but_keep_the_destination(env):
     e = make(env)
-    e.db.cap, e.db.flightPath, e.db.trail, e.db.zoomA = 60, "helix", False, 7
+    e.db.cap, e.db.flightPath, e.db.trail, e.account.zoomA = 60, "helix", False, 7
     bench(e, "aoe 1")
     tick(e, 3)
     db, defaults = e.db, e.ns.defaults
@@ -387,7 +387,7 @@ def test_aoe_and_typical_use_the_defaults_but_keep_the_destination(env):
         defaults.size,
         defaults.density,
     )
-    assert db.zoomA == 7 and db.glowOffsetX == 12  # kept
+    assert e.account.zoomA == 7 and db.glowOffsetX == 12  # kept
     assert db.sound is False
     bench(e, "stop")
 
@@ -400,11 +400,11 @@ def test_stop_mid_run_discards_the_run_and_restores(env):
     before = settings(e)
     bench(e, "max 1")
     tick(e, 60)  # past settle and baseline, into the load
-    assert running(e) and e.db.density == 300 and e.db.bench.restore is not None
+    assert running(e) and e.db.density == 300 and e.account.bench.restore is not None
     bench(e, "stop")
     assert not running(e)
     assert settings(e) == before
-    assert e.db.bench.restore is None and runs(e) == []
+    assert e.account.bench.restore is None and runs(e) == []
     assert any("aborted (stopped)" in line for line in chat(e))
     assert e.ns.Bench.frame.scripts.OnUpdate is None
     bench(e, "stop")
@@ -419,7 +419,7 @@ def test_an_error_in_the_sampler_aborts_once_and_restores(env):
     e.lua.eval("function(o) o.BenchProbe = function() error('boom') end end")(e.orbs)
     tick(e, 20)  # settle ends and the baseline probes the orbs
     assert not running(e)
-    assert settings(e) == before and e.db.bench.restore is None and runs(e) == []
+    assert settings(e) == before and e.account.bench.restore is None and runs(e) == []
     errors = [line for line in chat(e) if "aborted (error:" in line]
     assert len(errors) == 1 and "boom" in errors[0]
     assert e.ns.Bench.frame.scripts.OnUpdate is None
@@ -441,7 +441,7 @@ def test_a_reload_mid_run_restores_at_the_next_load(env):
     before = settings(e)
     bench(e, "max 1")
     tick(e, 60)
-    assert e.db.density == 300 and e.db.bench.restore is not None
+    assert e.db.density == 300 and e.account.bench.restore is not None
     # the reload: the old Lua state is gone (its scripts stop), the saved variables survive
     e.ns.Bench.frame.scripts.OnUpdate = None
     e.ns.Bench.eventFrame.scripts.OnEvent = None
@@ -449,7 +449,7 @@ def test_a_reload_mid_run_restores_at_the_next_load(env):
     load_bench(e)  # the addon loads again, fresh
     assert not running(e)
     e.ns.fire("ADDON_LOADED", "XPOrbs")
-    assert settings(e) == before and e.db.bench.restore is None
+    assert settings(e) == before and e.account.bench.restore is None
     assert any(
         "restored your settings after an interrupted run" in line for line in chat(e)
     )
@@ -459,11 +459,11 @@ def test_a_reload_mid_run_restores_at_the_next_load(env):
 
 def test_a_restore_keeps_the_minimap_table_identity(env):
     e = make(env)
-    minimap = e.db.minimap
+    minimap = e.account.minimap
     bench(e, "aoe 1")
     tick(e, 3)
     bench(e, "stop")
-    assert e.lua.eval("rawequal")(e.db.minimap, minimap)  # LibDBIcon holds this table
+    assert e.lua.eval("rawequal")(e.account.minimap, minimap)  # LibDBIcon holds this table
 
 
 # ---------------------------------------------------------------- finishing, trimming, idling, refusing
@@ -471,7 +471,7 @@ def test_a_restore_keeps_the_minimap_table_identity(env):
 
 def test_nothing_keeps_an_onupdate_after_a_run_and_runs_are_trimmed_to_30(env):
     e = make(env)
-    e.db.bench = e.lua.table_from(
+    e.account.bench = e.lua.table_from(
         {
             "schema": 1,
             "runs": e.lua.table_from([{"id": f"old{i}"} for i in range(1, 31)]),
@@ -512,7 +512,7 @@ def test_refuses_while_running_or_in_combat_and_clamps_reps(env):
     assert (
         not running(e)
         and any("combat" in line for line in chat(e))
-        and e.db.bench is None
+        and e.account.bench is None
     )
     e.stub.inCombat = False
     bench(e, "all")

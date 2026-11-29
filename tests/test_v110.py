@@ -578,9 +578,9 @@ def test_debug_maxlevel_command(env):
 
 def test_debug_maxlevel_is_not_saved_and_does_not_touch_the_debug_log(env):
     g = arena(env, probe=False, level=(60, 70))
-    g.db.debug = False
+    g.account.debug = False
     g.slash("debug maxlevel on")
-    assert g.db.debug is False
+    assert g.account.debug is False
     assert not any(
         "force" in str(k).lower() or "maxlevel" in str(k).lower() for k in g.db.keys()
     )
@@ -752,13 +752,13 @@ def test_sound_setting_is_sanitised(env):
     env.G.XPOrbsDB = env.lua.table_from({"version": 5, "sound": "yes"})
     env.load_addon()
     env.ns.fire("ADDON_LOADED", "XPOrbs")
-    assert env.G.XPOrbsDB.sound is True  # junk falls back to the default (on)
+    assert env.ns.db.sound is True  # junk falls back to the default (on)
 
 
 def test_a_fresh_install_has_the_chime_on(env):
     env.load_addon()
     env.ns.fire("ADDON_LOADED", "XPOrbs")
-    assert env.G.XPOrbsDB.sound is True
+    assert env.ns.db.sound is True
 
 
 def test_a_saved_chime_off_stays_off(env):
@@ -766,7 +766,7 @@ def test_a_saved_chime_off_stays_off(env):
     env.G.XPOrbsDB = env.lua.table_from({"version": 6, "sound": False})
     env.load_addon()
     env.ns.fire("ADDON_LOADED", "XPOrbs")
-    assert env.G.XPOrbsDB.sound is False
+    assert env.ns.db.sound is False
 
 
 def test_driver_goes_idle_with_sound_on(env):
@@ -973,7 +973,7 @@ def junk_db(env, **kw):
     env.G.XPOrbsDB = env.lua.table_from({"version": 5, **kw})
     env.load_addon()
     env.ns.fire("ADDON_LOADED", "XPOrbs")
-    return env.G.XPOrbsDB
+    return env.ns.db  # schema 8: the active profile
 
 
 @pytest.mark.parametrize("bad", ["bell", 5, True, "", "Glass", "coin2"])

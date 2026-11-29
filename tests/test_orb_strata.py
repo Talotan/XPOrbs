@@ -99,7 +99,7 @@ def test_an_invalid_saved_value_sanitizes_to_the_default(env, bad):
         env,
         pre=lambda e: e.G.__setitem__("XPOrbsDB", e.lua.table_from({"orbStrata": bad})),
     )
-    assert m.G.XPOrbsDB.orbStrata == "FULLSCREEN_DIALOG"
+    assert m.ns.db.orbStrata == "FULLSCREEN_DIALOG"
 
 
 def test_an_invalid_live_value_draws_in_the_default(m):

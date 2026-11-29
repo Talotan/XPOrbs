@@ -11,7 +11,7 @@ def m2(env):
     env.lua.execute("math.randomseed(7)")  # jitter and stagger are random
     env.ns.fire("ADDON_LOADED", "XPOrbs")
     env.ns.stub.makeBar("MainStatusTrackingBarContainer", 400, 20, 800, 10, True)
-    env.G.XPOrbsDB.flightMode = "time"  # these tests assume a fixed flight time
+    env.ns.db.flightMode = "time"  # these tests assume a fixed flight time
     env.orbs = env.ns.Orbs
     env.stub = env.ns.stub
     env.slash = env.G.SlashCmdList.XPORBS
@@ -77,7 +77,7 @@ def test_ten_bursts_never_exceed_ceiling(m2):
 
 
 def test_trail_off_uses_fewer_textures(m2):
-    m2.G.XPOrbsDB.trail = False
+    m2.ns.db.trail = False
     m2.burst(x=300, y=600, n=10)
     assert m2.info()[1] == 30  # underlay + orb + sparkle per orb
     m2.run(2)
@@ -86,7 +86,7 @@ def test_trail_off_uses_fewer_textures(m2):
 
 def test_purple_uses_rested_colour(m2):
     m2.burst(x=300, y=600, n=2, nPurple=1)
-    rested = tuple(m2.G.XPOrbsDB.restedColor.values())
+    rested = tuple(m2.ns.db.restedColor.values())
     cols = [
         tuple(f.calls["SetVertexColor"].values())
         for f in m2.stub.frames.values()
@@ -127,10 +127,10 @@ def test_destination_falls_to_next_frame_and_override(m2):
     assert m2.ns.Target.GetDestination(m2.ns.Target)[2]
     assert m2.ns.Target.lastName == "MainMenuExpBar"
     m2.stub.makeBar("MyBar", 1000, 100, 200, 20, True)
-    m2.G.XPOrbsDB.targetFrame = "MyBar"
+    m2.ns.db.targetFrame = "MyBar"
     m2.ns.Target.GetDestination(m2.ns.Target)
     assert m2.ns.Target.lastName == "MyBar"
-    m2.G.XPOrbsDB.targetFrame = "DoesNotExist"  # bad override -> auto list
+    m2.ns.db.targetFrame = "DoesNotExist"  # bad override -> auto list
     m2.ns.Target.GetDestination(m2.ns.Target)
     assert m2.ns.Target.lastName == "MainMenuExpBar"
 

@@ -19,7 +19,7 @@ def load_db(env, db):
     env.G.XPOrbsDB = env.lua.table_from(db, recursive=True)
     env.load_addon()
     env.ns.fire("ADDON_LOADED", "XPOrbs")
-    return env.G.XPOrbsDB
+    return env.ns.db  # schema 8: the active profile (the account keys are at env.G.XPOrbsDB)
 
 
 def rgb(c):
@@ -27,7 +27,7 @@ def rgb(c):
 
 
 def log_lines(g):
-    return [str(x) for x in lua_list(g.db.log)] if g.db.log else []
+    return [str(x) for x in lua_list(g.account.log)] if g.account.log else []
 
 
 def count_log(g, needle):
@@ -114,7 +114,7 @@ def test_bad_enums_and_booleans_reset(env):
     assert (
         db.trail is True
         and db.enabled is True
-        and db.debug is False
+        and env.G.XPOrbsDB.debug is False
         and db.classColor is False
     )
 
@@ -131,19 +131,21 @@ def test_colour_with_non_numbers_resets(env):
 
 
 def test_future_schema_version_is_left_alone(env):
-    assert load_db(env, {"version": 9, "cap": 20}).version == 9
+    assert load_db(env, {"version": 9, "cap": 20}).cap == 20
+    assert env.G.XPOrbsDB.version == 9
 
 
 def test_current_and_old_versions_stamp_to_schema(env):
-    assert load_db(env, {"version": 2}).version == 7
+    load_db(env, {"version": 2})
+    assert env.G.XPOrbsDB.version == 8
 
 
 def test_reset_command_sanitises_and_restores_defaults(env):
     load_db(env, {"version": 4})
-    db = env.G.XPOrbsDB
+    db = env.ns.db
     db.cap = -5
     env.G.SlashCmdList.XPORBS("reset")
-    assert db.cap == 40 and db.flightTime == 1.0 and db.version == 7
+    assert db.cap == 40 and db.flightTime == 1.0 and env.G.XPOrbsDB.version == 8
 
 
 def test_burst_with_bad_saved_flight_time_finishes(env):

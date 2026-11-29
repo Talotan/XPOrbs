@@ -89,7 +89,7 @@ def test_registered_once_with_name_and_minimap_db(m):
     regs = m.p2a.registers
     assert len(regs) == 1
     assert regs[1].name == NAME
-    assert m.lua.eval("rawequal")(regs[1].db, m.db.minimap)
+    assert m.lua.eval("rawequal")(regs[1].db, m.account.minimap)
     obj = m.p2a.object
     assert obj.type == "launcher"
     assert obj.icon == "Interface\\AddOns\\XPOrbs\\media\\icon"
@@ -159,10 +159,10 @@ def test_compartment_click_enter_leave(m):
 
 def test_slash_minimap_off_on(m):
     m.slash("minimap off")
-    assert m.db.minimap.hide is True
+    assert m.account.minimap.hide is True
     assert m.p2a.calls[len(m.p2a.calls)] == "Hide" and m.p2a.shown[NAME] is False
     m.slash("minimap on")
-    assert m.db.minimap.hide is False
+    assert m.account.minimap.hide is False
     assert m.p2a.calls[len(m.p2a.calls)] == "Show" and m.p2a.shown[NAME] is True
 
 
@@ -185,9 +185,9 @@ def test_checkbox_drives_same_path(m):
     box = ctl(m, "minimap")
     assert box.checked is True
     m.stub.click(box)
-    assert m.db.minimap.hide is True and m.p2a.shown[NAME] is False
+    assert m.account.minimap.hide is True and m.p2a.shown[NAME] is False
     m.stub.click(box)
-    assert m.db.minimap.hide is False and m.p2a.shown[NAME] is True
+    assert m.account.minimap.hide is False and m.p2a.shown[NAME] is True
     m.slash("minimap off")
     show(m)
     assert box.checked is False
@@ -199,14 +199,14 @@ def test_checkbox_drives_same_path(m):
 def test_old_save_without_minimap_gets_default(env):
     env.G.XPOrbsDB = env.lua.table_from({"density": 250, "version": 5})
     m = make(env)
-    assert m.db.minimap.hide is False and m.db.density == 250
+    assert m.account.minimap.hide is False and m.db.density == 250
 
 
 @pytest.mark.parametrize("bad", ["yes", 7, True])
 def test_corrupt_minimap_is_reset(env, bad):
     env.G.XPOrbsDB = env.lua.table_from({"minimap": bad, "version": 5})
     m = make(env)
-    assert m.db.minimap.hide is False
+    assert m.account.minimap.hide is False
 
 
 def test_non_boolean_hide_is_reset(env):
@@ -214,27 +214,29 @@ def test_non_boolean_hide_is_reset(env):
         {"version": 5, "minimap": env.lua.table_from({"hide": "no"})}
     )
     m = make(env)
-    assert m.db.minimap.hide is False
+    assert m.account.minimap.hide is False
 
 
 def test_minimap_pos_survives_sanitize(env):
     mm = env.lua.table_from({"hide": True, "minimapPos": 123.5})
     env.G.XPOrbsDB = env.lua.table_from({"version": 5, "minimap": mm})
     m = make(env)
-    assert m.db.minimap.minimapPos == 123.5 and m.db.minimap.hide is True
+    assert m.account.minimap.minimapPos == 123.5 and m.account.minimap.hide is True
 
 
 def test_reset_restores_default_and_keeps_table(m):
-    table = m.db.minimap
+    table = m.account.minimap
     m.slash("minimap off")
     table.minimapPos = 10  # LibDBIcon's own key: reset must leave it where the player dragged it
     refreshes = m.p2a.refreshes
     m.slash("reset")
     assert m.lua.eval("rawequal")(
-        m.db.minimap, table
+        m.account.minimap, table
     )  # LibDBIcon still holds this table
-    assert m.db.minimap.hide is False and m.db.minimap.minimapPos == 10
-    assert m.p2a.shown[NAME] is True and m.p2a.refreshes == refreshes + 1
+    # schema 8: /xporbs reset is the current profile only; the minimap button is an account setting and is left as it
+    # was (it was hidden, and stays hidden; LibDBIcon is not asked to refresh)
+    assert m.account.minimap.hide is True and m.account.minimap.minimapPos == 10
+    assert m.p2a.shown[NAME] is False and m.p2a.refreshes == refreshes
 
 
 # ---------------------------------------------------------------- libs missing
@@ -251,10 +253,10 @@ def test_libs_missing_addon_still_works(env, kw):
     assert any("minimap button: unavailable (" in line for line in m.say())
     # the slash command and the options checkbox still save the choice
     m.slash("minimap off")
-    assert m.db.minimap.hide is True
+    assert m.account.minimap.hide is True
     show(m)
     m.stub.click(ctl(m, "minimap"))
-    assert m.db.minimap.hide is False
+    assert m.account.minimap.hide is False
     # the compartment entry needs no library
     m.G.XPOrbs_OnAddonCompartmentClick(NAME, "LeftButton")
     assert len(m.opened) == 1
@@ -266,7 +268,7 @@ def test_libs_missing_addon_still_works(env, kw):
 def test_libs_missing_error_logged_once(env):
     env.G.XPOrbsDB = env.lua.table_from({"debug": True, "version": 5})
     m = make(env, libs=False)
-    entries = [str(x) for x in lua_list(m.db.log)]
+    entries = [str(x) for x in lua_list(m.account.log)]
     assert sum("MINIMAP_ERR" in x for x in entries) == 1
 
 

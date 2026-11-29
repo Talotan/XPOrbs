@@ -305,7 +305,8 @@ local function zoomAnchorY(config)
         return nil
     end
     local zoom = Orbs.ReadZoom()
-    local offset = zoom and OrbMath.ZoomOffset(zoom, config.zoomA, config.zoomB, config.zoomMin)
+    local calibration = ns.account -- the zoom curve is account-wide; only the on/off switch is per profile
+    local offset = zoom and OrbMath.ZoomOffset(zoom, calibration.zoomA, calibration.zoomB, calibration.zoomMin)
     if not offset then
         return nil
     end

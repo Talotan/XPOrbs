@@ -22,8 +22,10 @@ def build(env, settings=True, colorpicker=True, mouse_foci=True, pre=None):
     env.ns.fire("ADDON_LOADED", "XPOrbs")
     env.stub = env.ns.stub
     env.stub.makeBar("MainStatusTrackingBarContainer", 400, 20, 800, 10, True)
-    env.db = env.G.XPOrbsDB
-    env.db.zoomAnchor, env.db.zoomA, env.db.zoomB, env.db.zoomMin = False, 10, 500, 2  # old anchor, see Game
+    env.account = env.G.XPOrbsDB  # schema 8: the account-wide root; env.db is the active profile
+    env.db = env.ns.db
+    env.db.zoomAnchor = False  # old anchor, see Game
+    env.account.zoomA, env.account.zoomB, env.account.zoomMin = 10, 500, 2
     env.db.unknownOrigin = "off"
     env.db.flightMode = "time"  # tests assume a fixed flight time, not a flight speed
     env.opt = env.ns.Options
@@ -193,11 +195,12 @@ def test_refreshing_does_not_write_back_snapped_values(m5):
 )
 def test_checkbox_writes_db(m5, key):
     show(m5)
-    before = m5.db[key]
+    store = m5.account if key == "debug" else m5.db  # schema 8: the debug log is an account key
+    before = store[key]
     m5.stub.click(ctl(m5, key))
-    assert m5.db[key] is (not before)
+    assert store[key] is (not before)
     m5.stub.click(ctl(m5, key))
-    assert m5.db[key] is before
+    assert store[key] is before
 
 
 @pytest.mark.parametrize(
@@ -354,8 +357,8 @@ def test_reset_restores_defaults_and_refreshes_controls(m5):
     m5.db.density, m5.db.cap, m5.db.trail, m5.db.style = 300, 10, False, "stream"
     m5.db.color = m5.lua.table_from([1, 1, 1])
     m5.db.targetFrame = "Foo"
-    m5.db.debug = True
-    m5.db.log = m5.lua.table_from(["x"])
+    m5.account.debug = True
+    m5.account.log = m5.lua.table_from(["x"])
     show(m5)
     assert ctl(m5, "cap").value == 10
     m5.stub.click(buttons(m5)["Reset all to default"])  # v0.13: footer button, asks first
@@ -369,7 +372,7 @@ def test_reset_restores_defaults_and_refreshes_controls(m5):
     )
     assert [m5.db.color[i] for i in (1, 2, 3)] == pytest.approx([0.72, 0.28, 1.0])
     assert m5.db.targetFrame is None
-    assert m5.db.debug is True and m5.db.log[1] == "x" and m5.db.version == 7
+    assert m5.account.debug is True and m5.account.log[1] == "x" and m5.account.version == 8
     assert ctl(m5, "cap").value == 40 and ctl(m5, "density").value == 100
     assert ctl(m5, "trail").checked is True and ctl(m5, "style_popstream").checked
     assert "settings reset" in m5.say()[-1]

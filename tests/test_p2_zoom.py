@@ -26,11 +26,11 @@ def chat_tail(g, n=1):
 
 
 def pts(g):
-    return [(p["z"], p["off"]) for p in lua_list(g.db.zoomPoints)]
+    return [(p["z"], p["off"]) for p in lua_list(g.account.zoomPoints)]
 
 
 def set_points(g, pairs):
-    g.db.zoomPoints = g.env.lua.table_from(
+    g.account.zoomPoints = g.env.lua.table_from(
         [g.env.lua.table_from({"z": z, "off": o}) for z, o in pairs]
     )
 
@@ -108,10 +108,10 @@ def test_initdb_sanitises_junk(env):
     g = make(env)
     t = env.lua.table_from
     g.db.zoomAnchor = "yes"
-    g.db.zoomA = "x"
-    g.db.zoomB = 99999
-    g.db.zoomMin = -5
-    g.db.zoomPoints = t(
+    g.account.zoomA = "x"
+    g.account.zoomB = 99999
+    g.account.zoomMin = -5
+    g.account.zoomPoints = t(
         [
             t({"z": 5, "off": 50}),
             t({"z": -1, "off": 1}),
@@ -122,41 +122,47 @@ def test_initdb_sanitises_junk(env):
         + [t({"z": 6 + i, "off": 60 + i}) for i in range(10)]
     )
     g.ns.InitDB(g.ns)
-    d = g.db
-    assert d.zoomAnchor is True and d.zoomA == 5 and d.zoomB == 3000 and d.zoomMin == 0.5
+    d, acct = g.db, g.account  # schema 8: zoomAnchor is per profile, the calibration is account-wide
+    assert d.zoomAnchor is True and acct.zoomA == 5 and acct.zoomB == 3000 and acct.zoomMin == 0.5
     got = pts(g)
     assert len(got) == 8 and got[-1] == (15, 69)  # oldest dropped, junk gone
-    g.db.zoomPoints = "junk"
-    g.db.zoomA = 1000
+    g.account.zoomPoints = "junk"
+    g.account.zoomA = 1000
     g.ns.InitDB(g.ns)
-    assert pts(g) == [] and g.db.zoomA == 300
+    assert pts(g) == [] and g.account.zoomA == 300
 
 
 def test_old_untouched_defaults_migrate_to_the_fitted_curve(env):
     g = make(env)
     g.db.zoomAnchor = False  # the old default; the switch itself is left alone
-    g.db.zoomA, g.db.zoomB, g.db.zoomMin = 10, 500, 2
+    g.account.zoomA, g.account.zoomB, g.account.zoomMin = 10, 500, 2
     set_points(g, [(5, 50)])
     g.ns.InitDB(g.ns)
-    d = g.db
-    assert (d.zoomA, d.zoomB, d.zoomMin) == (5, 175, 5)
+    d, acct = g.db, g.account
+    assert (acct.zoomA, acct.zoomB, acct.zoomMin) == (5, 175, 5)
     assert d.zoomAnchor is False and pts(g) == [(5, 50)]
     for a, b, zmin in [(10, 500, 3), (11, 500, 2), (10, 400, 2)]:  # any custom value is kept
-        d.zoomA, d.zoomB, d.zoomMin = a, b, zmin
+        acct.zoomA, acct.zoomB, acct.zoomMin = a, b, zmin
         g.ns.InitDB(g.ns)
-        assert (d.zoomA, d.zoomB, d.zoomMin) == (a, b, zmin)
+        assert (acct.zoomA, acct.zoomB, acct.zoomMin) == (a, b, zmin)
 
 
 def test_reset_restores_defaults_with_a_fresh_points_table(env):
     g = make(env)
     g.slash("zoomanchor on")
-    g.db.zoomA = 55
+    g.account.zoomA = 55
     set_points(g, [(5, 50), (10, 40)])
     g.slash("reset")
-    d = g.db
-    assert (d.zoomAnchor, d.zoomA, d.zoomB, d.zoomMin) == (True, 5, 175, 5)
+    d, acct = g.db, g.account
+    # schema 8: /xporbs reset is the current profile only, so the account-wide calibration (zoomA, points) is kept;
+    # the per-profile zoomAnchor switch is back to its default
+    assert d.zoomAnchor is True
+    assert (acct.zoomA, acct.zoomB, acct.zoomMin) == (55, 500, 2)  # (make() pinned the old curve)
+    assert pts(g) == [(5, 50), (10, 40)]
+    g.slash("calib reset")  # the calibration has its own reset
+    assert (acct.zoomA, acct.zoomB, acct.zoomMin) == (5, 175, 5)
     assert pts(g) == []
-    assert not OWN(g, d.zoomPoints, g.ns.defaults.zoomPoints)
+    assert not OWN(g, acct.zoomPoints, g.ns.defaults.zoomPoints)
 
 
 # ---------------------------------------------------------------- anchors
@@ -293,9 +299,9 @@ def test_calib_save_fit_reset(env):
     g.slash("calib save")
     assert pts(g) == [(5, pytest.approx(110)), (20, pytest.approx(35))]
     g.slash("calib fit")
-    assert g.db.zoomA == pytest.approx(10) and g.db.zoomB == pytest.approx(500)
+    assert g.account.zoomA == pytest.approx(10) and g.account.zoomB == pytest.approx(500)
     g.slash("calib reset")
-    assert pts(g) == [] and (g.db.zoomA, g.db.zoomB, g.db.zoomMin) == (5, 175, 5)
+    assert pts(g) == [] and (g.account.zoomA, g.account.zoomB, g.account.zoomMin) == (5, 175, 5)
     g.slash("calib fit")
     assert "two or more different zooms" in chat_tail(g)[0]
     g.stub.zoom = 5
@@ -374,14 +380,14 @@ def test_nudge_save_and_fit_through_the_panel(env):
     g.stub.zoom = 5
     g.slash("calib save")
     assert pts(g) == [(5, pytest.approx(10 + 100 + 2))]
-    g.db.zoomPoints = g.env.lua.table_from([g.db.zoomPoints[1]])  # keep only the nudged point
-    g.db.zoomA, g.db.zoomB = 10, 500  # undo the curve shift the save made
+    g.account.zoomPoints = g.env.lua.table_from([g.account.zoomPoints[1]])  # keep only the nudged point
+    g.account.zoomA, g.account.zoomB = 10, 500  # undo the curve shift the save made
     g.stub.zoom = 20
     g.slash("calib save")  # off 35, nudge already reset
     assert pts(g)[1] == (20, pytest.approx(35))
     g.slash("calib fit")
-    assert g.db.zoomB == pytest.approx(77 / 0.15)
-    assert g.db.zoomA == pytest.approx(112 - 77 / 0.15 * 0.2)
+    assert g.account.zoomB == pytest.approx(77 / 0.15)
+    assert g.account.zoomA == pytest.approx(112 - 77 / 0.15 * 0.2)
     assert g.stub.restrictedHits == 0
     g.slash("calib off")
 
@@ -524,7 +530,7 @@ def test_save_one_point_shifts_a_and_the_marker_stays(env):
     before = marker_off(g)
     assert before == pytest.approx(120)
     g.slash("calib save")
-    assert g.db.zoomB == pytest.approx(500) and g.db.zoomA == pytest.approx(20)
+    assert g.account.zoomB == pytest.approx(500) and g.account.zoomA == pytest.approx(20)
     g.stub.tick(0.2)
     assert marker_off(g) == pytest.approx(before, abs=0.5)
 

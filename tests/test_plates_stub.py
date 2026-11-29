@@ -7,9 +7,10 @@ CHAT = "Boar dies, you gain 50 experience."
 CHAT_RESTED = "Boar dies, you gain 50 experience. (+25 exp Rested bonus)"
 
 
-def pin_legacy_anchor(db):
+def pin_legacy_anchor(db, account):
     """The zoom anchor is on by default now; tests of the older anchors pin the old off state and curve numbers."""
-    db.zoomAnchor, db.zoomA, db.zoomB, db.zoomMin = False, 10, 500, 2
+    db.zoomAnchor = False
+    account.zoomA, account.zoomB, account.zoomMin = 10, 500, 2
     db.unknownOrigin = "off"  # likewise the single-point start (the default is now \"wide\")
 
 
@@ -25,9 +26,10 @@ class Game:
             )  # e.g. stub.failEvents, before the addon registers its events
         env.load_addon()
         env.ns.fire("ADDON_LOADED", "XPOrbs")
-        self.db = env.G.XPOrbsDB
-        self.db.debug = debug
-        pin_legacy_anchor(self.db)
+        self.account = env.G.XPOrbsDB  # schema 8: the account-wide root; self.db is the active profile
+        self.db = env.ns.db
+        self.account.debug = debug
+        pin_legacy_anchor(self.db, self.account)
         self.probe = probe
         self.stub.xp, self.stub.xpMax = 0, 1000
         env.ns.fire("PLAYER_ENTERING_WORLD")
@@ -52,7 +54,7 @@ class Game:
         self.ns.fire("CHAT_MSG_COMBAT_XP_GAIN", msg)
 
     def log(self):
-        return [str(x) for x in lua_list(self.db.log)] if self.db.log else []
+        return [str(x) for x in lua_list(self.account.log)] if self.account.log else []
 
     def has_log(self, needle):
         return any(needle in line for line in self.log())
@@ -376,4 +378,4 @@ def test_debug_off_logs_nothing(env):
     g.plate(guid="G1")
     g.chat()
     g.tick(1.0)
-    assert not g.db.log
+    assert not g.account.log

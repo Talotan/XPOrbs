@@ -117,13 +117,14 @@ local function swatch(row, key, x)
         end
         local colour = settings()[key]
         local prev = { colour[1], colour[2], colour[3] }
+        local owner = ns.db -- a profile switch while the picker is open must not write into the new profile
         ColorPickerFrame:SetupColorPickerAndShow({
             r = prev[1],
             g = prev[2],
             b = prev[3],
             hasOpacity = false,
             swatchFunc = function()
-                if pickerSyncing then
+                if pickerSyncing or ns.db ~= owner then
                     return
                 end
                 local r, g, blue = ColorPickerFrame:GetColorRGB()
@@ -133,6 +134,9 @@ local function swatch(row, key, x)
                 keepHue(key)
             end,
             cancelFunc = function()
+                if ns.db ~= owner then
+                    return
+                end
                 settings()[key] = { prev[1], prev[2], prev[3] }
                 paint()
                 changed()

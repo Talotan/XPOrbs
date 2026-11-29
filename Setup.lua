@@ -45,8 +45,8 @@ Setup.statusText = nil -- the "Using: ..." line
 -- All the reasons to open the window by itself: enabled, not dismissed, not shown yet, not aiming at the portrait, and
 -- Target really finds no bar right now. The cheap checks come first, so a dismissed player costs a few comparisons.
 local function wanted()
-    local saved = ns.db
-    if not saved or saved.enabled == false or saved.setupDismissed == true or shownThisSession then
+    local saved, account = ns.db, ns.account
+    if not saved or not account or saved.enabled == false or account.setupDismissed == true or shownThisSession then
         return false
     end
     local okPortrait, portrait = pcall(Target.PortraitMode, Target)
@@ -179,7 +179,7 @@ local function refreshWindow()
             controls[offset.key .. "_value"]:SetText(string.format("%d px", value))
         end
     end
-    controls.dismiss:SetChecked(ns.db.setupDismissed == true)
+    controls.dismiss:SetChecked(ns.account.setupDismissed == true)
     Setup.statusText:SetText(currentStatus())
     refreshing = false
 end
@@ -368,7 +368,7 @@ local function buildWindow()
     addText(frame, "GameFontHighlight", "Don't ask again", PAD + 22, -302)
     dismiss:SetScript("OnClick", function(self)
         if not refreshing then
-            ns.db.setupDismissed = self:GetChecked() and true or false
+            ns.account.setupDismissed = self:GetChecked() and true or false
         end
     end)
     Setup.controls.dismiss = dismiss
@@ -388,6 +388,11 @@ local function buildWindow()
         refreshWindow()
     end)
     return frame
+end
+
+-- Repaints the window from the settings (a profile switch or reset changed them); nothing when it was never built.
+function Setup:Refresh()
+    refreshWindow()
 end
 
 -- Opens the window (building it the first time). Never throws; returns true when it is showing.

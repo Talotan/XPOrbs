@@ -62,7 +62,7 @@ def test_v5_styles_map_to_the_three_style_scheme(env, saved, style, mode):
     if saved is not None:
         old["style"] = saved
     db = load(env, old)
-    assert (db.version, db.style, db.popMode) == (7, style, mode)
+    assert (env.G.XPOrbsDB.version, db.style, db.popMode) == (8, style, mode)
     assert db.unknownOrigin == "off"  # the migration never touches the unknown-position setting
     assert db.zoomSpread is True  # new key, on by default (and the old wide burst maps to it on)
 
@@ -98,12 +98,12 @@ def test_a_v6_save_keeps_its_choices_and_old_names_are_still_mapped(env):
 
 def test_defaults(env):
     db = load(env, {})
-    assert (db.style, db.popMode, db.unknownOrigin, db.zoomSpread, db.version) == (
+    assert (db.style, db.popMode, db.unknownOrigin, db.zoomSpread, env.G.XPOrbsDB.version) == (
         "popstream",
         "nameplate",
         "wide",
         True,
-        7,
+        8,
     )
 
 

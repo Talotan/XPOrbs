@@ -262,19 +262,19 @@ def test_a_140_save_switches_to_relative_speed_once(env):
             "shapeLook": {"retro": {"size": 9, "density": 75, "opacity": 90}},
         },
     )
-    assert db.flightMode == "time" and db.flightSpeed == 140 and db.version == 7
+    assert db.flightMode == "time" and db.flightSpeed == 140 and env.G.XPOrbsDB.version == 8
     assert db.orbShape == "retro" and db.shapeLook.retro.density == 75
 
 
 def test_a_schema_7_save_keeps_constant_speed(env):
     db = load(env, {"version": 7, "flightMode": "speed", "flightSpeed": 140})
-    assert db.flightMode == "speed" and db.flightSpeed == 140 and db.version == 7
+    assert db.flightMode == "speed" and db.flightSpeed == 140 and env.G.XPOrbsDB.version == 8
 
 
 def test_reset_command_gives_relative_speed(env):
     load(env, {"version": 7, "flightMode": "speed"})
     env.G.SlashCmdList.XPORBS("reset")
-    assert env.G.XPOrbsDB.flightMode == "time"
+    assert env.ns.db.flightMode == "time"
 
 
 def test_time_mode_is_kept_and_speed_is_clamped(env):
@@ -420,7 +420,7 @@ def test_speed_slider_writes_the_speed(env):
 
 
 def test_flight_log_line_once_per_burst(g):
-    g.db.debug = True
+    g.account.debug = True
     stream(g, FAR, n=5)
     lines = [x for x in g.log() if "FLIGHT" in x]
     assert len(lines) == 1
@@ -433,6 +433,6 @@ def test_flight_log_line_once_per_burst(g):
 
 
 def test_no_flight_log_line_without_debug(g):
-    g.db.debug = False
+    g.account.debug = False
     stream(g, FAR, n=2)
     assert not [x for x in g.log() if "FLIGHT" in x]

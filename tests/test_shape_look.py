@@ -160,7 +160,8 @@ def test_a_junk_shapelook_gives_the_defaults(env, junk):
 
 
 def test_no_schema_bump_for_the_look(env):
-    assert load_db(env, {"version": 6}).version == 7
+    load_db(env, {"version": 6})
+    assert env.G.XPOrbsDB.version == 8
 
 
 @pytest.mark.parametrize("bad, expected", [(5, 20), (500, 100), (47, 45), ("x", 100)])
@@ -841,7 +842,7 @@ def up(m):
 
 def test_the_preview_window_exists_with_the_panel_even_with_debug_off(env):
     m = build(env)
-    assert not m.db.debug and m.ns.ShapePreview.window is None
+    assert not m.account.debug and m.ns.ShapePreview.window is None
     up(m)
     sp = m.ns.ShapePreview
     assert sp.window is not None and sp.window.shown and sp.window.up
@@ -1495,7 +1496,7 @@ def test_a_draw_error_is_logged_once_and_never_thrown(env):
     assert (
         sum(
             "PREVIEW_ERR" in str(line)
-            for line in (m.db.log.values() if m.db.log else [])
+            for line in (m.account.log.values() if m.account.log else [])
         )
         == 1
     )
@@ -1508,7 +1509,7 @@ def reload_db(env):
     """A /reload: the addon is loaded again over the SavedVariables table that is already there."""
     env.load_addon()
     env.ns.fire("ADDON_LOADED", "XPOrbs")
-    return env.G.XPOrbsDB
+    return env.ns.db  # schema 8: the active profile (the account keys are at env.G.XPOrbsDB)
 
 
 def test_shape_range_gives_retro_its_own_size_range(env):
@@ -1915,7 +1916,7 @@ def test_the_cluster_setting_is_a_sanitized_boolean_and_reset_by_reset(env):
     assert db.previewCluster is False and env.ns.defaults.previewCluster is False
     db.previewCluster = True
     env.G.SlashCmdList["XPORBS"]("reset")
-    assert env.G.XPOrbsDB.previewCluster is False
+    assert env.ns.db.previewCluster is False
 
 
 def test_the_cluster_unit_ignores_the_rested_scale_and_starlight_is_stretched(env):

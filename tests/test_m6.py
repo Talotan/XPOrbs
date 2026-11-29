@@ -86,7 +86,7 @@ def test_plates_module_has_no_geometry_api_or_state(env):
 
 def test_full_kill_flow_with_restricted_plates_never_measures_one(env):
     e = make(env)
-    e.db.debug = True
+    e.account.debug = True
     for i, style in enumerate(STYLES):
         e.db.style = style
         unit, guid = f"nameplate{i + 1}", f"G{i + 1}"
@@ -100,7 +100,7 @@ def test_full_kill_flow_with_restricted_plates_never_measures_one(env):
         e.run(3.0)
     e.run(3.0)
     assert e.stub.restrictedHits == 0
-    log = [str(x) for x in lua_list(e.db.log)]
+    log = [str(x) for x in lua_list(e.account.log)]
     assert (
         sum(
             " kind=kill " in line and line.split(" ", 1)[1].startswith("BURST")
@@ -137,7 +137,7 @@ def test_soak_1000_random_bursts(env):
     rng = random.Random(20261115)
     e = make(env)
     e.lua.execute("math.randomseed(20261115)")
-    e.db.debug = False
+    e.account.debug = False
     orbs, stub = e.orbs, e.stub
     plates = []
     for i in range(10):

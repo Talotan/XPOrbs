@@ -35,8 +35,11 @@ def lines(m):
 
 
 def reset_to_defaults(m):
-    """The m5 harness tweaks a few keys; a reset gives the pristine defaults (the section then reads 'none')."""
+    """The m5 harness tweaks a few keys; a reset gives the pristine defaults (the section then reads 'none').
+    Schema 8: /xporbs reset is the current profile only, so the account-wide zoom calibration the harness pinned is
+    reset by its own command."""
     m.slash("reset")
+    m.slash("calib reset")
 
 
 # ---------------------------------------------------------------- the window
@@ -331,7 +334,7 @@ def test_only_changed_keys_are_listed_with_dotted_paths_and_sorted(m):
 
 def test_log_version_and_debug_are_not_listed_as_settings(m):
     reset_to_defaults(m)
-    m.db.debug = True
+    m.account.debug = True
     m.slash("debug on")
     m.ns.Log(m.ns, "an entry")
     section = lines(m)[lines(m).index("settings changed from default: none") :]
@@ -341,7 +344,7 @@ def test_log_version_and_debug_are_not_listed_as_settings(m):
 
 def test_the_calibration_array_is_a_count(m):
     reset_to_defaults(m)
-    m.db.zoomPoints = m.lua.table_from(
+    m.account.zoomPoints = m.lua.table_from(
         [
             m.lua.table_from({"z": 5, "off": 10}),
             m.lua.table_from({"z": 8, "off": 30}),

@@ -190,7 +190,7 @@ def test_a_failing_template_call_is_reported_once_with_debug_on(m):
     m.lua.execute("PanelTemplates_DeselectTab = function() error('boom') end")
     m.opt.SelectTab(m.opt, "Sound")  # debug is off: silent
     assert not any("tab template" in line for line in m.say())
-    m.db.debug = True
+    m.account.debug = True
     m.opt.SelectTab(m.opt, "Look")
     m.opt.SelectTab(m.opt, "Flight")
     assert sum("tab template call failed" in line for line in m.say()) == 1

@@ -86,7 +86,7 @@ back with `/xporbs minimap on` or the "Show minimap button" option).
 | `/xporbs sound volume N` | Set the chime volume in percent, 100 to 250 in steps of 25 (default 100); plays a sample if the chime is on. |
 | `/xporbs debug on\|off` | Turn the debug log on or off. |
 | `/xporbs debug maxlevel on\|off` | Pretend to be at max level until you reload, to try the max-level orbs below the cap. Never saved. |
-| `/xporbs reset` | Restore every setting to its default. |
+| `/xporbs reset` | Restore this profile's settings to their defaults. The minimap button, the zoom calibration, the debug log and other profiles are kept. |
 
 The panel has these sections, most-used first:
 
@@ -334,7 +334,8 @@ welcome as [GitHub issues](https://github.com/Talotan/XPOrbs/issues).
 
 ```
 XPOrbs.toc           load order
-Core.lua             defaults, saved-variable migration, slash commands, debug log
+Core.lua             defaults, saved-variable migration (account settings + per-character profiles), slash commands, debug log
+Profiles.lua         profile operations: switch, new, copy, delete, reset
 Plates.lua           hostile nameplate tracking (GUID, name, anchor frame); never measures a plate
 Kills.lua            event wiring, kill matching, rested detection, hands bursts to Orbs
 Mouseover.lua        cursor samples while hovering a hostile unit

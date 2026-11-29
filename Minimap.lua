@@ -24,6 +24,14 @@ local function settings()
     return ns.db
 end
 
+-- the minimap button is an account setting: the same whichever profile is active
+local function account()
+    if not ns.account then
+        ns:InitDB()
+    end
+    return ns.account
+end
+
 local function fail(msg)
     if Btn.err then
         return -- logged once
@@ -91,7 +99,7 @@ local function applyVisibility()
     if not (registered and ldbi) then
         return
     end
-    local hidden = settings().minimap.hide
+    local hidden = account().minimap.hide
     local ok, err = pcall(hidden and ldbi.Hide or ldbi.Show, ldbi, NAME)
     if not ok then
         fail(err)
@@ -100,14 +108,15 @@ end
 
 -- Show or hide the button (saved in db.minimap.hide).
 function Btn.SetShown(shown)
-    settings().minimap.hide = not shown
+    account().minimap.hide = not shown
     applyVisibility()
 end
 
--- After a settings reset: the saved table was emptied in place, so let LibDBIcon re-read position and visibility.
+-- Lets LibDBIcon re-read position and visibility from the saved table (/xporbs reset no longer touches it: the minimap
+-- button is an account setting; kept for callers that change the table in place).
 function Btn.Reapply()
     if registered and ldbi and ldbi.Refresh then
-        local ok, err = pcall(ldbi.Refresh, ldbi, NAME, settings().minimap)
+        local ok, err = pcall(ldbi.Refresh, ldbi, NAME, account().minimap)
         if not ok then
             fail(err)
         end
@@ -126,11 +135,11 @@ function ns.commands.minimap(arg)
         return
     end
     local note = Btn.err and (" (button unavailable: " .. Btn.err .. ")") or ""
-    ns.Print("minimap button " .. (settings().minimap.hide and "hidden" or "shown") .. note)
+    ns.Print("minimap button " .. (account().minimap.hide and "hidden" or "shown") .. note)
 end
 
 local function register()
-    local saved = settings()
+    local saved = account()
     local ok, err = pcall(function()
         if type(LibStub) ~= "function" and type(LibStub) ~= "table" then
             error("LibStub is missing", 0)
@@ -196,5 +205,5 @@ table.insert(ns.statusProviders, function()
     if Btn.err then
         return "minimap button: unavailable (" .. Btn.err .. ")"
     end
-    return "minimap button: " .. (settings().minimap.hide and "hidden" or "shown")
+    return "minimap button: " .. (account().minimap.hide and "hidden" or "shown")
 end)

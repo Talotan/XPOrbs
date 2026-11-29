@@ -6,6 +6,7 @@ local _, ns = ...
 local kit = ns.OptionsKit
 local Options = ns.Options
 local settings, showTip, showTip2, hideTip = kit.settings, kit.showTip, kit.showTip2, kit.hideTip
+local account = kit.account
 local text, newRow, label, newRadio = kit.text, kit.newRow, kit.label, kit.newRadio
 local enable, setDim = kit.enable, kit.setDim
 local addReset, checkbox, slider, button = kit.addReset, kit.checkbox, kit.slider, kit.button
@@ -208,13 +209,13 @@ local function buildGeneral(y)
     end
     checkbox(y, "minimap", "Show minimap button", {
         get = function()
-            return not settings().minimap.hide
+            return not account().minimap.hide
         end,
         set = function(v)
             if ns.Minimap then
                 ns.Minimap.SetShown(v)
             else
-                settings().minimap.hide = not v
+                account().minimap.hide = not v
             end
         end,
     })

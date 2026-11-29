@@ -36,11 +36,11 @@ def test_files_load_and_only_expected_globals(env):
 def test_defaults_filled_and_version_set(env):
     env.load_addon()
     env.ns.fire("ADDON_LOADED", "XPOrbs")
-    db = env.G.XPOrbsDB
-    assert db.version == 7
+    db = env.ns.db  # schema 8: the active profile; version and debug are account keys at the root
+    assert env.G.XPOrbsDB.version == 8
     assert db.density == 100 and db.cap == 40
     assert db.color[1] == 0.72
-    assert db.debug is False
+    assert env.G.XPOrbsDB.debug is False
 
 
 def test_other_addon_loaded_is_ignored(env):
@@ -53,8 +53,8 @@ def test_existing_db_keeps_values(env):
     env.G.XPOrbsDB = env.lua.table_from({"density": 250})
     env.load_addon()
     env.ns.fire("ADDON_LOADED", "XPOrbs")
-    assert env.G.XPOrbsDB.density == 250
-    assert env.G.XPOrbsDB.cap == 40
+    assert env.ns.db.density == 250
+    assert env.ns.db.cap == 40
 
 
 def test_log_ring_and_debug_gate(env):

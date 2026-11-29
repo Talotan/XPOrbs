@@ -32,6 +32,11 @@ read_globals = {
     "GetTime",
     "UnitGUID",
     "UnitName",
+    "UnitNameUnmodified", -- the character key (Core.lua ns.CharacterKey)
+    "RegionalUniqueNamesEnabled",
+    "GetRealmName",
+    "UNKNOWNOBJECT",
+    "strlenutf8",
     "UnitIsDead",
     "UnitHealth",
     "UnitCanAttack",

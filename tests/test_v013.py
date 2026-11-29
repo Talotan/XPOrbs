@@ -142,9 +142,9 @@ def test_defaults_exist_and_a_v4_db_is_deep_filled_without_a_bump(env):
     )
     env.load_addon()
     env.ns.fire("ADDON_LOADED", "XPOrbs")
-    db = env.G.XPOrbsDB
+    db = env.ns.db
     assert (
-        db.version == 7
+        env.G.XPOrbsDB.version == 8
     )  # InitDB's deep-fill adds the new keys; the version is the current schema
     assert db.classColor is False and db.glow is True and db.glowShape == "bar"
     assert db.cap == 7 and db.style == "crossfade"
@@ -157,7 +157,7 @@ def test_stored_new_values_survive_a_reload(env):
     )
     env.load_addon()
     env.ns.fire("ADDON_LOADED", "XPOrbs")
-    db = env.G.XPOrbsDB
+    db = env.ns.db
     assert db.classColor is True and db.glow is False and db.glowShape == "round"
 
 
@@ -807,8 +807,8 @@ def test_reset_all_asks_first_then_resets_on_accept(m):
         False,
         True,
     )
-    m.db.debug = True
-    m.db.log = m.lua.table_from(["x"])
+    m.account.debug = True
+    m.account.log = m.lua.table_from(["x"])
     show(m)
     m.stub.click(buttons(m)["Reset all to default"])
     assert list(m.stub.popups.values()) == ["XPORBS_RESET_ALL"]
@@ -823,7 +823,7 @@ def test_reset_all_asks_first_then_resets_on_accept(m):
         True,
         False,
     )
-    assert m.db.debug is True and m.db.log[1] == "x" and m.db.version == 7
+    assert m.account.debug is True and m.account.log[1] == "x" and m.account.version == 8
     assert (
         ctl(m, "cap").value == 40
         and not reset_shown(m, "cap")

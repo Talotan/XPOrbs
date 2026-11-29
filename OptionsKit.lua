@@ -49,6 +49,19 @@ local function settings()
     return ns.db
 end
 
+-- The table a setting lives in: the account table for the account-wide keys (ns.ACCOUNT_KEYS: the debug log, the
+-- minimap button, ...), the active profile for everything else.
+local function account()
+    if not ns.account then
+        ns:InitDB()
+    end
+    return ns.account
+end
+
+local function store(key)
+    return ns.ACCOUNT_KEYS[key] and account() or settings()
+end
+
 local function lookDefault(key)
     return ns.ShapeDefault(settings().orbShape, key)
 end
@@ -64,7 +77,7 @@ local function writeValue(key, value)
     if LOOK[key] then
         ns.SetLook(key, value)
     else
-        settings()[key] = value
+        store(key)[key] = value
     end
 end
 
@@ -284,12 +297,11 @@ local function addReset(row, name, keys, describe, custom, x)
         hideTip()
     end)
     btn:SetScript("OnClick", function()
-        local saved = settings()
         for _, k in ipairs(keys) do
             if custom then
                 custom.reset(k)
             else
-                saved[k] = copyDefault(ns.defaults[k])
+                store(k)[k] = copyDefault(ns.defaults[k])
             end
         end
         hideTip()
@@ -297,13 +309,13 @@ local function addReset(row, name, keys, describe, custom, x)
     end)
     btn:Hide() -- shown by updateResets once the db is known; it keeps its space either way
     resets[#resets + 1] = function()
-        local saved, differs = settings(), false
+        local differs = false
         for _, k in ipairs(keys) do
             local default = ns.defaults[k]
             if custom then
                 default = custom.default(k)
             end
-            if OrbMath.Differs(saved[k], default) then
+            if OrbMath.Differs(store(k)[k], default) then
                 differs = true
             end
         end
@@ -329,10 +341,10 @@ local function checkbox(y, key, labelStr, opts)
     local cb = newCheck(row, CTRL_X - 3)
     local resetX = opts.resetX
     local get = opts.get or function()
-        return settings()[key]
+        return store(key)[key]
     end
     local set = opts.set or function(v)
-        settings()[key] = v
+        store(key)[key] = v
     end
     cb:SetScript("OnClick", function(self)
         set(self:GetChecked() and true or false)
@@ -835,6 +847,7 @@ end
 
 kit.refreshers, kit.postRefresh = refreshers, postRefresh
 kit.settings, kit.lookDefault, kit.writeValue, kit.changed = settings, lookDefault, writeValue, changed
+kit.account = account
 kit.hex, kit.onOff = hex, onOff
 kit.showTip, kit.showTip2, kit.hideTip = showTip, showTip2, hideTip
 kit.text, kit.newRow, kit.label = text, newRow, label

@@ -3,10 +3,12 @@ local ADDON, ns = ...
 
 -- Bench: the dev-only in-game benchmark (/xporbs bench). It fires scripted, seeded kills from 8 invisible slot frames
 -- through Orbs:Burst exactly like a nameplate kill with a mouseover estimate, samples frame and addon time every frame
--- and saves each run to XPOrbsDB.bench (format: tools/bench/SCHEMA.md, read by tools/bench/report.py).
+-- and saves each run to XPOrbsDB.bench (account-wide, at the root; format: tools/bench/SCHEMA.md, read by
+-- tools/bench/report.py).
 -- Never packaged: the toc lists this file inside a do-not-package block and .pkgmeta ignores dev/.
 -- The player's settings are swapped for a preset while it runs and always put back (finish, stop, error, combat,
--- logout, or the next load after a crash: a deep copy waits in XPOrbsDB.bench.restore meanwhile).
+-- logout, or the next load after a crash: a deep copy of the active profile waits in XPOrbsDB.bench.restore meanwhile,
+-- with that profile's name in XPOrbsDB.bench.restoreProfile; it goes back into THAT profile).
 
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local format, sort, remove = string.format, table.sort, table.remove
@@ -196,7 +198,7 @@ end
 
 -- Every look, flight, style and glow key a preset overwrites (ns.defaults values first, then the scenario's own).
 -- The player's destination keys (targetFrame, glowOffsetX/Y, glowShape, zoomAnchor, zoomA, zoomB, zoomMin,
--- zoomPoints, minimap, setupDismissed, debug) are never touched.
+-- zoomPoints, minimap, setupDismissed, debug) are never touched (the last five are account-wide anyway).
 local PRESET_KEYS = {
     "orbShape", "size", "density", "opacity", "blend", "pulse", "sparkle", "crackleSpeed", "cap",
     "trail", "trailOpacity", "color", "classColor", "restedTint", "restedColor",
@@ -249,12 +251,13 @@ local function summarySettings()
     }
 end
 
--- XPOrbsDB.bench, made when missing (existing runs are kept).
+-- XPOrbsDB.bench (the account table, so every character and profile shares it), made when missing (existing runs are
+-- kept).
 local function ensureStore()
-    local store = ns.db.bench
+    local store = ns.account.bench
     if type(store) ~= "table" then
         store = {}
-        ns.db.bench = store
+        ns.account.bench = store
     end
     store.schema = SCHEMA
     if type(store.runs) ~= "table" then
@@ -263,20 +266,29 @@ local function ensureStore()
     return store
 end
 
--- Puts the saved copy back (every db key but `bench`) and clears it. False when there is nothing to restore.
+-- Puts the saved copy back into the profile it was taken from (store.restoreProfile, even when this character uses
+-- another profile now) and clears it. A copy with no name is from before schema 8: it goes into Default. A copy whose
+-- profile is gone is dropped without touching any profile. Account keys in an old copy (it was the whole flat db) are
+-- never written. False when there is nothing to restore.
 local function restoreSettings()
-    local db, store = ns.db, ns.db and ns.db.bench
+    local store = ns.account and ns.account.bench
     local saved = type(store) == "table" and store.restore
     if type(saved) ~= "table" then
         return false
     end
+    local name = type(store.restoreProfile) == "string" and store.restoreProfile or ns.DEFAULT_PROFILE
+    local db = ns.account.profiles[name]
+    store.restore, store.restoreProfile = nil, nil
+    if type(db) ~= "table" then
+        return true -- the profile was deleted meanwhile: nothing to put back into
+    end
     for k in pairs(db) do
-        if k ~= "bench" and saved[k] == nil then
+        if not ns.ACCOUNT_KEYS[k] and saved[k] == nil then
             db[k] = nil
         end
     end
     for k, v in pairs(saved) do
-        if k ~= "bench" then
+        if not ns.ACCOUNT_KEYS[k] then
             if type(v) == "table" and type(db[k]) == "table" then
                 syncInto(db[k], v)
             else
@@ -284,7 +296,6 @@ local function restoreSettings()
             end
         end
     end
-    store.restore = nil
     refreshPanel()
     return true
 end
@@ -979,10 +990,9 @@ local function startBench(list, count)
     pickProfiler()
     local store = ensureStore()
     store.restore = {}
+    store.restoreProfile = ns.Profiles.Current()
     for k, v in pairs(ns.db) do
-        if k ~= "bench" then
-            store.restore[k] = deepCopy(v)
-        end
+        store.restore[k] = deepCopy(v)
     end
     scale = tonumber(Bench.durationScale) or 1
     if scale <= 0 then
@@ -1018,7 +1028,7 @@ local function startBench(list, count)
 end
 
 local function listRuns()
-    local store = ns.db.bench
+    local store = ns.account.bench
     local runs = type(store) == "table" and store.runs
     if type(runs) ~= "table" or #runs == 0 then
         say("no saved runs")

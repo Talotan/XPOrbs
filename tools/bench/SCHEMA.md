@@ -1,6 +1,6 @@
 # Benchmark data format (schema 2)
 
-The in-game bench (`dev/Bench.lua`, never packaged) writes runs to `XPOrbsDB.bench`. `tools/bench/report.py ingest`
+The in-game bench (`dev/Bench.lua`, never packaged) writes runs to `XPOrbsDB.bench` (at the root: account-wide, not in a profile). `tools/bench/report.py ingest`
 reads them from the SavedVariables file and writes one JSON file per release to `docs/performance/data/`.
 `report.py render` turns every JSON file into `docs/performance/README.md` and its charts.
 
@@ -12,8 +12,10 @@ frame on this client. Runs without `schema = 2` are skipped by `ingest`.
 ```lua
 XPOrbsDB.bench = {
     schema = 2,
-    restore = nil,  -- while a bench runs: a deep copy of the player's settings (every db key except `bench`);
-                    -- restored and cleared on finish, stop, error, combat, or the next load after a /reload
+    restore = nil,  -- while a bench runs: a deep copy of the active profile's settings (a pre-schema-8 copy is the
+                    -- whole flat db); restored and cleared on finish, stop, error, combat, or the next load after a
+                    -- /reload. Account keys in it are never written back.
+    restoreProfile = nil, -- the profile `restore` was taken from; it goes back into that one (none: Default)
     runs = {        -- newest last; at most 30 (oldest dropped). Aborted runs are never saved.
         {
             schema = 2,                     -- per run (the store's own `schema` is bumped as soon as any run is added)

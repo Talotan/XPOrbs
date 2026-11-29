@@ -47,7 +47,7 @@ SAVE_130 = {
 
 def test_a_full_130_save_upgrades_to_the_140_shape(env):
     db = load_db(env, SAVE_130)
-    assert db.version == 7 and db.lookRev is None
+    assert env.G.XPOrbsDB.version == 8 and db.lookRev is None
     assert db.orbShape == "starlight"
     star = db.shapeLook.starlight
     assert (star.size, star.density, star.opacity, star.blend) == (20, 300, 100, "natural")
@@ -62,18 +62,18 @@ def test_a_full_130_save_upgrades_to_the_140_shape(env):
     assert db.flightTime == 0.6
     assert db.sound is False and db.soundVoice == "coin" and db.soundVolume == 100
     assert db.flightPath == "helix"
-    assert db.minimap.minimapPos == 123
+    assert env.G.XPOrbsDB.minimap.minimapPos == 123  # an account key: at the root
     assert db.targetFrame == "PlayerFrame" and db.style == "crossfade" and db.popMode == "direct"
-    assert db.glowShape == "round" and db.glowOffsetX == 7 and db.debug is True
+    assert db.glowShape == "round" and db.glowOffsetX == 7 and env.G.XPOrbsDB.debug is True
 
 
 def test_reset_after_the_upgrade_keeps_the_minimap_position(env):
     db = load_db(env, SAVE_130)
     env.G.SlashCmdList.XPORBS("reset")
-    assert db.minimap.minimapPos == 123
+    assert env.G.XPOrbsDB.minimap.minimapPos == 123
     assert db.size == 14 and db.density == 100 and db.orbShape == "starlight"
     assert look_of(db, "starlight") == (14, 100, 100)
-    assert db.version == 7 and db.lookRev is None
+    assert env.G.XPOrbsDB.version == 8 and db.lookRev is None
 
 
 def test_the_upgrade_runs_once(env):

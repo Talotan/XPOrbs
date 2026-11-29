@@ -289,7 +289,7 @@ def test_pick_clear_still_works_in_any_case(m5):
 
 def test_other_commands_still_get_lowercased_args(m5):
     m5.slash("debug ON")
-    assert m5.db.debug is True
+    assert m5.account.debug is True
 
 
 def test_help_lists_the_name_form(m5):

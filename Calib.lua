@@ -19,10 +19,17 @@ local ARM_FROM, ARM_TO = 6, 18 -- reticle arms run from here to here (px from th
 local nudge, acc = 0, 0 -- the user's nudge (px) and the OnUpdate time accumulator
 local panel, marker, readout, fitBtn
 
+-- The calibration (zoomA, zoomB, zoomMin, zoomPoints) is account-wide, so settings() is the account table; whether the
+-- anchor is used (zoomAnchor) is per profile, see profile().
 local function settings()
-    if not ns.db then
+    if not ns.account then
         ns:InitDB()
     end
+    return ns.account
+end
+
+local function profile()
+    settings()
     return ns.db
 end
 
@@ -300,16 +307,16 @@ local function zoomState()
     local zoom = ns.Orbs.ReadZoom()
     local off = baseOffset(zoom)
     return string.format("zoom=%s a=%s b=%s zMin=%s camera=%s offset=%s points=%d",
-        saved.zoomAnchor and "on" or "off", fmt(saved.zoomA), fmt(saved.zoomB), fmt(saved.zoomMin), fmt(zoom),
+        profile().zoomAnchor and "on" or "off", fmt(saved.zoomA), fmt(saved.zoomB), fmt(saved.zoomMin), fmt(zoom),
         fmt(off), #saved.zoomPoints)
 end
 
 function ns.commands.zoomanchor(arg)
-    local saved = settings()
+    local current = profile()
     if arg == "on" then
-        saved.zoomAnchor = true
+        current.zoomAnchor = true
     elseif arg == "off" then
-        saved.zoomAnchor = false
+        current.zoomAnchor = false
     elseif arg ~= "" then
         ns.Print("usage: /xporbs zoomanchor on|off")
         return

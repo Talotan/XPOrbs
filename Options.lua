@@ -21,7 +21,7 @@ local function registerPopup()
         return false
     end
     StaticPopupDialogs[POPUP] = {
-        text = "Reset all XPOrbs settings, on every tab, to their defaults?",
+        text = "Reset all of this profile's XPOrbs settings, on every tab, to their defaults?",
         button1 = "Reset",
         button2 = "Cancel",
         OnAccept = function()
@@ -83,7 +83,7 @@ end
 Options.TabFits = tabFits
 
 local function warnOnce(err)
-    if not warned and ns.db and ns.db.debug then
+    if not warned and ns.account and ns.account.debug then
         warned = true
         ns.Print("options: tab template call failed: " .. tostring(err))
     end

@@ -283,7 +283,7 @@ local function pollBody()
     local stats = matcher.stats
     if #bursts > 0 or stats.dropped ~= lastDropped then
         lastDropped = stats.dropped
-        if ns.db and ns.db.debug then
+        if ns.account and ns.account.debug then
             ns:Log("STATS tier1=%d tier2=%d tier4=%d dropped=%d other=%d secret=%d pending=%d", stats.tier1,
                 stats.tier2, stats.tier4, stats.dropped, stats.other, stats.secret, matcher:Pending())
         end

@@ -64,7 +64,7 @@ def test_without_the_fix_the_hue_would_be_lost(m5):
     """The stub models Blizzard's behaviour: a drag to 0 leaves the widget at (0, 0, 0) until we push the hue back."""
     cp = open_picker(m5)
     drag(cp, PURPLE_H, PURPLE_S, 0.9)
-    m5.G.XPOrbsDB.colorHS = None  # forget what was remembered
+    m5.ns.db.colorHS = None  # forget what was remembered
     drag(cp, PURPLE_H, PURPLE_S, 0)
     assert wheel(m5) == pytest.approx((0, 0, 0))
 

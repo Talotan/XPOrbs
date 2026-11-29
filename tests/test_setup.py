@@ -73,7 +73,7 @@ def test_not_in_portrait_mode(m):
 
 def test_not_when_dismissed(m):
     no_bar(m)
-    m.db.setupDismissed = True
+    m.account.setupDismissed = True
     world(m)
     m.stub.runTimers()
     m.slash("test 5")
@@ -297,7 +297,7 @@ def test_a_throwing_timer_api_is_swallowed(m):
 
 
 def test_slash_setup_forces_it_open(m):
-    m.db.setupDismissed = True
+    m.account.setupDismissed = True
     m.slash(
         "setup"
     )  # a bar is visible and the prompt is dismissed: the command ignores both
@@ -359,7 +359,7 @@ def test_offset_sliders_write_the_db_with_ranges_from_ns_ranges(m):
 
 
 def test_the_window_reads_the_db_when_it_opens(m):
-    m.db.glowShape, m.db.glowOffsetX, m.db.glowOffsetY, m.db.setupDismissed = (
+    m.db.glowShape, m.db.glowOffsetX, m.db.glowOffsetY, m.account.setupDismissed = (
         "round",
         12,
         -9,
@@ -384,11 +384,11 @@ def test_no_range_literals_in_setup_lua():
 def test_dont_ask_again_checkbox(m):
     open_now(m)
     c = controls(m)
-    assert not c.dismiss.checked and m.db.setupDismissed is False
+    assert not c.dismiss.checked and m.account.setupDismissed is False
     m.stub.click(c.dismiss)
-    assert m.db.setupDismissed is True
+    assert m.account.setupDismissed is True
     m.stub.click(c.dismiss)
-    assert m.db.setupDismissed is False
+    assert m.account.setupDismissed is False
 
 
 def test_done_closes_and_esc_closes(m):
@@ -509,16 +509,17 @@ def test_nothing_keeps_an_onupdate_afterwards(m):
 
 
 def test_dismissed_default_sanitize_and_reset(m):
-    assert m.ns.defaults.setupDismissed is False and m.db.setupDismissed is False
-    m.db.setupDismissed = True
+    assert m.ns.defaults.setupDismissed is False and m.account.setupDismissed is False
+    m.account.setupDismissed = True
     m.slash("reset")
-    assert m.db.setupDismissed is False
+    # schema 8: setupDismissed is an account setting, and /xporbs reset is the current profile only
+    assert m.account.setupDismissed is True
 
 
 def test_a_junk_dismissed_value_loads_as_false(env):
     env.G.XPOrbsDB = env.lua.table_from({"version": 6, "setupDismissed": "yes"})
     m = build(env)
-    assert m.db.setupDismissed is False
+    assert m.account.setupDismissed is False
 
 
 def test_setup_is_in_the_toc_after_options():

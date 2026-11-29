@@ -19,6 +19,7 @@ Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 
 Templates.xml
 Core.lua
+Profiles.lua
 logic\XPParse.lua
 logic\OrbMath.lua
 logic\KillMatcher.lua

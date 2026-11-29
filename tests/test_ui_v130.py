@@ -325,7 +325,7 @@ def test_shift_right_click_hides_the_button_and_says_how_to_bring_it_back(env):
     m = make_minimap(env)
     shift(m, True)
     m.p2a.object.OnClick(None, "RightButton")
-    assert m.db.minimap.hide is True and m.p2a.shown["XPOrbs"] is False
+    assert m.account.minimap.hide is True and m.p2a.shown["XPOrbs"] is False
     assert m.db.enabled is True  # not the orbs toggle
     say = m.say()
     assert (
@@ -348,7 +348,7 @@ def test_plain_right_click_still_toggles_the_orbs(env):
     m = make_minimap(env)
     shift(m, False)
     m.p2a.object.OnClick(None, "RightButton")
-    assert m.db.enabled is False and m.db.minimap.hide is False
+    assert m.db.enabled is False and m.account.minimap.hide is False
     assert m.say()[-1].endswith(": orbs off")
 
 
@@ -356,21 +356,21 @@ def test_right_click_works_when_shift_state_is_unavailable(env):
     m = make_minimap(env)
     shift(m, None)
     m.p2a.object.OnClick(None, "RightButton")
-    assert m.db.enabled is False and m.db.minimap.hide is False
+    assert m.db.enabled is False and m.account.minimap.hide is False
 
 
 def test_shift_left_click_still_opens_the_options(env):
     m = make_minimap(env)
     shift(m, True)
     m.p2a.object.OnClick(None, "LeftButton")
-    assert len(m.opened) == 1 and m.db.minimap.hide is False
+    assert len(m.opened) == 1 and m.account.minimap.hide is False
 
 
 def test_shift_right_click_works_from_the_addon_compartment_too(env):
     m = make_minimap(env)
     shift(m, True)
     m.G.XPOrbs_OnAddonCompartmentClick("XPOrbs", "RightButton")
-    assert m.db.minimap.hide is True
+    assert m.account.minimap.hide is True
 
 
 def test_tooltip_mentions_shift_right_click(env):

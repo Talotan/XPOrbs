@@ -104,6 +104,20 @@ end
 
 UIParent = CreateFrame("Frame")
 issecretvalue = nil
+
+-- The player's identity for the per-character profile key (Core.lua ns.CharacterKey). Configurable per test:
+-- stub.playerName / playerSurname (UnitNameUnmodified's two returns), stub.regional (RegionalUniqueNamesEnabled),
+-- stub.realm (GetRealmName). Invented names only.
+stub.playerName, stub.playerSurname, stub.regional, stub.realm = "Aria", "Stormvale", true, "Testrealm"
+function UnitNameUnmodified()
+    return stub.playerName, stub.playerSurname
+end
+function RegionalUniqueNamesEnabled()
+    return stub.regional
+end
+function GetRealmName()
+    return stub.realm
+end
 SlashCmdList = {}
 DEFAULT_CHAT_FRAME = {
     AddMessage = function(_, msg)
