@@ -383,7 +383,7 @@ local function build()
             -- hides it; its OnUpdate runs only while the panel shows
             pcall(ns.ShapePreview.Sync, ns.ShapePreview, false)
         end
-        -- the Show Target Anchor orb (Anchor.lua) only lives while the panel is up
+        -- the Set Landing Point orb (Anchor.lua) only lives while the panel is up
         if ns.Anchor then
             pcall(ns.Anchor.Hide, ns.Anchor)
         end
@@ -483,7 +483,7 @@ end
 
 -- The Arrival tab's "Pick XP bar frame". The settings window would cover the bar, so (out of combat) it closes while
 -- the picker is armed and comes back on the Arrival tab when picking ends, however it ends (click, refused click,
--- right-click, Esc, or the picker failing to arm). The Show Target Anchor orb is hidden meanwhile and restored after.
+-- right-click, Esc, or the picker failing to arm). The Set Landing Point orb is hidden meanwhile and restored after.
 -- In combat the window can't be closed, so only the picker arms.
 do
     local watcher, pending -- pending = { reopen, anchor } while a pick is being waited on

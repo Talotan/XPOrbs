@@ -1708,6 +1708,34 @@ function Orbs:Burst(params)
     return popped and "pop+stream" or "stream"
 end
 
+-- The Arrival tab's Test Glow button: one arrival flash where orbs land, drawn by the driver exactly as a kill's would
+-- be (shape, intensity, offsets, colour, strata), with no orbs, sound or XP. Does nothing with Show glow off. Orbs
+-- already in flight keep their aim: portraitMode is only re-decided while none are out. Never throws; returns true when
+-- the flash was started.
+function Orbs:TestGlow()
+    local ok, started = pcall(function()
+        local config = settings()
+        if config.glow == false then
+            return false
+        end
+        ensureFrames()
+        if nLive == 0 and nPops == 0 then
+            portraitMode = Target:PortraitMode() == true
+        end
+        resolveNormal(config)
+        if arrivedRecently < 3 then
+            arrivedRecently = 3 -- the brightness of a typical kill's arrivals
+        end
+        flashAge, flashOn, flashRested = 0, true, false
+        if not active then
+            active = true
+            driver:SetScript("OnUpdate", onUpdate)
+        end
+        return true
+    end)
+    return ok and started == true
+end
+
 -- A plate frame we may be anchored to was assigned to a new unit: fade its pop out (0.1 s) and release it.
 function Orbs:PlateReused(plate)
     for i = 1, nPops do

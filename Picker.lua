@@ -25,11 +25,19 @@ local pickFrame
 local catcher
 -- the highlight frame, its name label, the frame it currently covers, and a frame that refused to anchor
 local highlight, highlightLabel, highlightFor, highlightBad
+-- The "Picking XP bar frame" notice near the top of the screen, shown while armed. Never takes the mouse.
+local banner
+local BANNER_TEXT = "Picking XP bar frame. Right-click to cancel."
+local BANNER_Y = -120 -- px below the top of the screen: a bar at the very top stays visible
+local BANNER_PAD_X, BANNER_PAD_Y = 16, 10
+local BANNER_FALLBACK_W, BANNER_FALLBACK_H = 320, 20 -- only if the text can't be measured
 
 local function isOurs(f)
     local Orbs, Opts = ns.Orbs, ns.Options
     return f == pickFrame
         or f == highlight
+        or f == banner
+        or f == catcher
         or f == ns.eventFrame
         or (Orbs ~= nil and (f == Orbs.overlay or f == Orbs.driver))
         or (Opts ~= nil and f == Opts.panel)
@@ -579,8 +587,57 @@ local function updateHighlight()
     highlight:Show()
 end
 
+-- The notice frame, built on first use: the shared tooltip-style window (Preview.NewWindow / AddBackground, which fall
+-- back to a plain dark texture), sized to the text. Strata FULLSCREEN_DIALOG, mouse off, so it is never the mouse
+-- focus, never highlighted and never picked (isOurs covers it).
+local function ensureBanner()
+    if banner then
+        return banner
+    end
+    local Preview = ns.Preview
+    local f
+    if Preview and Preview.NewWindow then
+        local ok, created = pcall(Preview.NewWindow, UIParent)
+        f = ok and created or nil
+    end
+    f = f or CreateFrame("Frame", nil, UIParent)
+    f:Hide()
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:EnableMouse(false)
+    if not (Preview and Preview.AddBackground and pcall(Preview.AddBackground, f)) then
+        local fill = f:CreateTexture(nil, "BACKGROUND")
+        fill:SetAllPoints(f)
+        fill:SetColorTexture(0.07, 0.07, 0.10, 0.9)
+    end
+    local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("CENTER", f, "CENTER", 0, 0)
+    label:SetText(BANNER_TEXT)
+    local okW, w = pcall(label.GetStringWidth, label)
+    local okH, h = pcall(label.GetStringHeight, label)
+    w = okW and num(w) and w > 0 and w or BANNER_FALLBACK_W
+    h = okH and num(h) and h > 0 and h or BANNER_FALLBACK_H
+    f:SetSize(w + 2 * BANNER_PAD_X, h + 2 * BANNER_PAD_Y)
+    f:SetPoint("TOP", UIParent, "TOP", 0, BANNER_Y)
+    banner = f
+    Target.banner = f
+    return f
+end
+
+local function showBanner()
+    if pcall(ensureBanner) then
+        pcall(banner.Show, banner)
+    end
+end
+
+local function hideBanner()
+    if banner then
+        pcall(banner.Hide, banner)
+    end
+end
+
 local function disarm(msg)
     picking = false
+    hideBanner()
     hideHighlight()
     highlightBad = nil
     scanLabel, scanFrame = nil, nil
@@ -689,6 +746,7 @@ function Target:StartPick()
     picking, hlElapsed, scanElapsed = true, PICK_HL_STEP, PICK_SCAN_STEP
     pcall(ensureHighlight)
     pickFrame:SetScript("OnUpdate", onPickUpdate)
+    showBanner()
     if pcall(ensureCatcher) then
         pcall(catcher.Show, catcher)
     end

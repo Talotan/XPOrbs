@@ -98,9 +98,9 @@ The panel has these sections, most-used first:
   arrive after a set time, or Constant speed, where they always move at the same speed) with its Flight time or Flight
   speed slider,
   the kill style and the zoom-scaled spread.
-- **Arrival:** the XP bar frame and its picker (the options step aside while you pick), a Show Target Anchor button
-  that parks one orb where orbs land, the shape of the target frame, a landing offset, and the arrival glow with its
-  intensity.
+- **Arrival:** the XP bar frame and its picker (the options step aside while you pick), the shape of the target frame,
+  the landing point with a Set Landing Point button that parks one orb where orbs land and a Test Glow button that
+  flashes the arrival glow there, a landing offset, and the arrival glow with its intensity.
 - **Sound:** the arrival chime with its sound (Glass, Coin, Swish or Pixel) and volume.
 
 The panel also has a reset button. To try your settings, use the Test Kill button on the test target, below.
@@ -264,7 +264,8 @@ addon can't read as a status bar) or Circular. If no XP bar can be found, a smal
 you log in, or at your first burst, and never twice in one session) so you can pick the bar, choose the glow shape
 and landing offset, and fire a test burst. Tick "Don't ask again" to stop it opening by itself; `/xporbs setup` opens it any time.
 
-Picking: `/xporbs pick` and then a click on your XP bar works even when the bar has no name of its own: the picker
+Picking: while the picker is armed, a small notice near the top of the screen says so (right-click or Esc cancels).
+`/xporbs pick` and then a click on your XP bar works even when the bar has no name of its own: the picker
 finds the bar by its XP values, and refuses to save a huge container that is not the bar. It also works on any named
 frame, including bars that ignore the mouse (the picker
 scans the frames under the cursor and takes the smallest named one, skipping nameplates and screen-sized
@@ -350,7 +351,7 @@ OptionsLook.lua      the Look tab
 OptionsPages.lua     the General, Sound, Flight and Arrival tabs
 Options.lua          settings panel shell: tab strip, scroll frame, footer, /xporbs options
 ShapePreview.lua     the orb preview window above the test target (follows the panel)
-Anchor.lua           the Show Target Anchor orb: one idle orb where orbs would land
+Anchor.lua           the Set Landing Point orb: one idle orb where orbs would land
 Minimap.lua          minimap button (LibDBIcon) and the addon-compartment entry
 logic/               pure Lua: XPParse, OrbMath, KillMatcher, MobEstimate, Engaged, Chime (no WoW globals)
 Libs/                embedded libraries for the minimap button, unmodified (sources and licences in Libs/README.md)

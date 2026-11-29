@@ -454,6 +454,40 @@ local function buildAimRow(y)
     return y + AIM_ROW_H + 6
 end
 
+-- The row under "Landing point": Set / Hide Landing Point (Anchor.lua: one idle orb where orbs would land; the label
+-- follows the anchor however it ends, since Anchor calls Options.SyncAnchorButton, and is re-read on every panel
+-- refresh) and, right of it, Test Glow (Orbs:TestGlow: one arrival flash there, disabled while Show glow is off).
+local LANDING_BTN_W, TEST_GLOW_W, LANDING_BTN_GAP = 140, 110, 10
+local TEST_GLOW_TIP = "Flash the arrival glow where orbs land."
+local function buildLandingButtons(y)
+    local row = newRow(y, 26)
+    Options.rows.landingButtons = row
+    local anchorBtn = button(row, "Set Landing Point", CTRL_X, LANDING_BTN_W, function()
+        if ns.Anchor then
+            ns.Anchor:Toggle()
+        end
+    end)
+    function Options.SyncAnchorButton()
+        anchorBtn:SetText(ns.Anchor and ns.Anchor:IsShown() and "Hide Landing Point" or "Set Landing Point")
+    end
+    Options.anchorButton = anchorBtn
+    refreshers[#refreshers + 1] = Options.SyncAnchorButton
+    local testBtn = button(row, "Test Glow", CTRL_X + LANDING_BTN_W + LANDING_BTN_GAP, TEST_GLOW_W, function()
+        ns.Orbs:TestGlow()
+    end)
+    testBtn:SetScript("OnEnter", function(self)
+        showTip(self, TEST_GLOW_TIP)
+    end)
+    testBtn:SetScript("OnLeave", hideTip)
+    Options.testGlowButton = testBtn
+    postRefresh[#postRefresh + 1] = function()
+        local on = settings().glow ~= false
+        setDim(nil, { testBtn }, on)
+        testBtn:SetAlpha(on and 1 or DIM)
+    end
+    return y + 32
+end
+
 -- Arrival: where the orbs land. The XP bar row (what was found, plus the picker) comes first, then the target frame's
 -- shape and offsets and the glow. The shape and offsets stay live with Show glow off; only the intensity dims.
 local function buildArrival(y)
@@ -476,18 +510,6 @@ local function buildArrival(y)
     button(pickRow, "Pick XP bar frame", CTRL_X, 150, function()
         Options.PickXPBar() -- Options.lua: the window steps aside while the picker is armed
     end)
-    -- Show Target Anchor: one idle orb where orbs would land (Anchor.lua). The label follows the anchor however it
-    -- ends (Anchor calls Options.SyncAnchorButton), and is re-read on every panel refresh.
-    local anchorBtn = button(pickRow, "Show Target Anchor", CTRL_X + 160, 140, function()
-        if ns.Anchor then
-            ns.Anchor:Toggle()
-        end
-    end)
-    function Options.SyncAnchorButton()
-        anchorBtn:SetText(ns.Anchor and ns.Anchor:IsShown() and "Hide Target Anchor" or "Show Target Anchor")
-    end
-    Options.anchorButton = anchorBtn
-    refreshers[#refreshers + 1] = Options.SyncAnchorButton
     local pickHintText = text(kit.child, "GameFontHighlight", PICK_HINT, LABEL_X, -(y + 34), 520)
     pickHintText:SetWordWrap(true)
     pickHintText:SetTextColor(GREY, GREY, GREY)
@@ -521,6 +543,7 @@ local function buildArrival(y)
         return SHAPE_NAME[ns.defaults.glowShape] or tostring(ns.defaults.glowShape)
     end)
     y = buildAimRow(y + 32)
+    y = buildLandingButtons(y)
     slider(y, "glowOffsetX", "Target offset X", "%d px", " px")
     y = y + 32
     slider(y, "glowOffsetY", "Target offset Y", "%d px", " px")
