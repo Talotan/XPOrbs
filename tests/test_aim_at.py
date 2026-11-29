@@ -215,7 +215,8 @@ def test_the_orb_flash_lands_on_the_chosen_point(m):
     m.db.glowOffsetX = -20
     m.slash("test 5")
     fl = run_until_flash(m)
-    assert (fl.points[1][4], fl.points[1][5]) == pytest.approx((1200 - 20, 30))
+    # the flash is cropped at the bar's right end (the landing point), so its right edge is the landing point
+    assert (fl.points[1][4] + fl.width, fl.points[1][5]) == pytest.approx((1200 - 20, 30))
 
 
 # ---------------------------------------------------------------- the saved value

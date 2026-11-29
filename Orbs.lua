@@ -1212,6 +1212,7 @@ local function drive(self, dt)
                 colour[3] + (1 - colour[3]) * FLASH_WHITE)
             flash:ClearAllPoints()
             flash:SetPoint("CENTER", overlay, "BOTTOMLEFT", dx, dy)
+            local cropped = false
             if shape == "round" then
                 local diameter = OrbMath.GlowDiameter(Target.lastW, Target.lastH, ns.OrbSize(ns.db))
                 flash:SetSize(diameter * glowSizeFactor, diameter * glowSizeFactor)
@@ -1220,8 +1221,30 @@ local function drive(self, dt)
                 flash:SetSize(tall / FLASH_ASPECT, tall)
             else
                 local w = ns.OrbSize(ns.db) * FLASH_W * glowSizeFactor
-                flash:SetSize(w, w / FLASH_ASPECT)
+                local rect = Target.lastRect
+                if rect then
+                    -- on a bar: as tall as the bar suggests, and cut off at its ends (the crop window moves with the
+                    -- user's x offset, which dx already includes)
+                    local barH = OrbMath.GlowBarHeight(rect.h, ns.db.glowHeight)
+                    local lo = OrbMath.ApplyOffset(rect.left, 0, ns.db.glowOffsetX, 0)
+                    local left, right, u0, u1 = OrbMath.CropSpan(dx, w / 2, lo, lo + rect.w)
+                    if left then
+                        flash:ClearAllPoints()
+                        flash:SetPoint("LEFT", overlay, "BOTTOMLEFT", left, dy)
+                        flash:SetSize(right - left, barH)
+                        flash:SetTexCoord(u0, u1, 0, 1)
+                        cropped = true
+                    else
+                        flash:SetSize(w, barH)
+                    end
+                else
+                    flash:SetSize(w, w / FLASH_ASPECT)
+                end
             end
+            if not cropped and flash.xpCropped then
+                flash:SetTexCoord(0, 1, 0, 1) -- the one flash texture is reused: undo an earlier crop
+            end
+            flash.xpCropped = cropped
             flash:SetAlpha(alpha)
             flash:Show()
         end

@@ -204,7 +204,7 @@ local PRESET_KEYS = {
     "trail", "trailOpacity", "color", "classColor", "restedTint", "restedColor",
     "flightPath", "flightMode", "flightTime", "flightSpeed",
     "style", "popMode", "unknownOrigin", "zoomSpread",
-    "glow", "glowIntensity",
+    "glow", "glowIntensity", "glowHeight",
 }
 local PRESETS = {
     max = {

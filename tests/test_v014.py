@@ -112,6 +112,7 @@ def flash_alpha_and_size(m, percent):
 
 
 def test_flash_alpha_and_size_scale_with_intensity(m):
+    m.stub.xp, m.stub.xpMax = 500, 1000  # mid-bar: the flash is not cropped at an end of the 800 px bar
     m.slash("test 5")
     fl = run_until_flash(m)
     assert fl is not None
@@ -119,10 +120,10 @@ def test_flash_alpha_and_size_scale_with_intensity(m):
     assert 0 < a100 < 1
     a50, (w50, h50) = flash_alpha_and_size(m, 50)
     assert a50 == pytest.approx(a100 * 0.5)
-    assert w50 == pytest.approx(w100 * 0.9) and h50 == pytest.approx(h100 * 0.9)
+    assert w50 == pytest.approx(w100 * 0.9) and h50 == pytest.approx(h100)  # the height is the bar's, not scaled
     a200, (w200, h200) = flash_alpha_and_size(m, 200)
     assert a200 == pytest.approx(min(1, a100 * 2))
-    assert w200 == pytest.approx(w100 * 1.2) and h200 == pytest.approx(h100 * 1.2)
+    assert w200 == pytest.approx(w100 * 1.2) and h200 == pytest.approx(h100)
     a25, (w25, _) = flash_alpha_and_size(m, 25)
     assert a25 == pytest.approx(a100 * 0.25) and w25 == pytest.approx(w100 * 0.85)
 
@@ -154,12 +155,11 @@ def test_round_flash_scales_with_intensity(m):
     assert fl.width == pytest.approx(90 * 1.3 * 0.85)
 
 
-def test_default_intensity_leaves_the_v013_flash_unchanged(m):
+def test_default_intensity_leaves_the_v013_flash_width_unchanged(m):
+    m.stub.xp, m.stub.xpMax = 500, 1000  # mid-bar: the flash is not cropped at an end of the 800 px bar
     m.slash("test 5")
     fl = run_until_flash(m)
-    assert fl.width == pytest.approx(14 * 12) and fl.height == pytest.approx(
-        14 * 12 / 7
-    )
+    assert fl.width == pytest.approx(14 * 12) and fl.height == pytest.approx(10 * 1.75)
 
 
 # ---------------------------------------------------------------- circular aims at the centre with the glow off
@@ -260,7 +260,7 @@ def test_test_command_flash_lands_on_the_offset_point(m):
     m.db.glowOffsetX, m.db.glowOffsetY = 20, -3
     m.slash("test 5")
     fl = run_until_flash(m)
-    assert (fl.points[1][4], fl.points[1][5]) == (pytest.approx(620), pytest.approx(22))
+    assert (fl.points[1][4] + fl.width / 2, fl.points[1][5]) == (pytest.approx(620), pytest.approx(22))
 
 
 def test_round_flash_lands_on_the_centre_plus_offset(m):
@@ -407,7 +407,7 @@ def test_picker_hint_fontstring(m):
 
 def test_content_height_grew_and_rows_below_moved(m):
     assert m.opt.tabHeights.General == 348 and m.opt.rows["debug"].points[1][5] == -274
-    assert m.opt.CONTENT_H == max(m.opt.tabHeights.values()) == 446
+    assert m.opt.CONTENT_H == max(m.opt.tabHeights.values()) == 458
     # the picker hint (one line) clears the shape row
     assert 78 + 30 <= 108
 

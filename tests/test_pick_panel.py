@@ -526,7 +526,9 @@ def test_the_anchor_is_back_when_the_picker_fails_to_arm(m):
 
 def flash_position(fl):
     pt = fl.points[1]
-    assert pt[1] == "CENTER" and pt[3] == "BOTTOMLEFT"
+    # on a bar the horizontal flash is anchored by its left edge (cropped at the bar's end, which is where these tests
+    # land it); the other shapes are centred
+    assert pt[1] in ("CENTER", "LEFT") and pt[3] == "BOTTOMLEFT"
     return pt[4], pt[5]
 
 

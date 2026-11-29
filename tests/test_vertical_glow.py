@@ -88,12 +88,11 @@ def test_the_vertical_flash_scales_with_the_intensity(m):
 
 
 def test_horizontal_shape_still_uses_the_wide_flash(m):
+    m.stub.xp, m.stub.xpMax = 500, 1000  # mid-bar: the flash is not cropped at an end of the bar
     fl = flash_after_test_burst(m)
     assert texture_of(fl) == FLASH
     wide = m.db.size * FLASH_W
-    assert fl.width == pytest.approx(wide) and fl.height == pytest.approx(
-        wide / FLASH_ASPECT
-    )
+    assert fl.width == pytest.approx(wide) and fl.height == pytest.approx(10 * 1.75)  # Auto height on the 10 px bar
 
 
 def test_a_vertical_status_bar_under_horizontal_gets_the_vertical_glow(m):

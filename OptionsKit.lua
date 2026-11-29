@@ -499,7 +499,8 @@ Options.NewSlider = newSlider
 -- nearest permitted value, Escape cancels, junk restores the old value. Returns nothing when the template is missing.
 -- range() -> lo, hi, step and unit (a string or a function) are read each time, so a slider whose range follows the
 -- orb shape stays right.
-local function attachValueEdit(row, key, val, range, unit, hint)
+-- words (optional) maps a typed word to a value ({ auto = 0 }), matched case-insensitively before the number parse.
+local function attachValueEdit(row, key, val, range, unit, hint, words)
     local okE, eb = pcall(CreateFrame, "EditBox", nil, row, "InputBoxTemplate")
     if not okE or not eb then
         return
@@ -525,7 +526,8 @@ local function attachValueEdit(row, key, val, range, unit, hint)
         val:Show()
         if apply then
             local lo, hi, step = range()
-            local v = OrbMath.Snap(OrbMath.ParseNumber(typed), lo, hi, step)
+            local word = words and words[string.lower((string.gsub(typed, "%s+", "")))]
+            local v = OrbMath.Snap(word or OrbMath.ParseNumber(typed), lo, hi, step)
             if v then
                 writeValue(key, v)
             end
@@ -582,6 +584,7 @@ end
 -- onChange(v), if given, runs after a drag (or a click on the bar) stores a new value, not on Refresh.
 -- opts (all optional): range() -> { lo, hi, step } and fmt / unit as functions replace the fixed ones (the size slider
 -- follows the orb shape); labelX moves the label (rows inside a box); tip is a tooltip on the slider.
+-- opts.text(v) -> string replaces the formatted value ("Auto" at 0); opts.words maps typed words to values.
 local function slider(y, key, labelStr, fmt, unit, onChange, opts)
     opts = opts or {}
     local function range()
@@ -590,6 +593,9 @@ local function slider(y, key, labelStr, fmt, unit, onChange, opts)
     end
     local function fmtNow()
         return type(fmt) == "function" and fmt() or fmt
+    end
+    local function valueText(v)
+        return opts.text and opts.text(v) or string.format(fmtNow(), v)
     end
     local lo, hi, step = range()
     local row = newRow(y, 32)
@@ -611,7 +617,7 @@ local function slider(y, key, labelStr, fmt, unit, onChange, opts)
         if not v then
             return
         end
-        val:SetText(string.format(fmtNow(), v))
+        val:SetText(valueText(v))
         if not kit.refreshing then
             writeValue(key, v)
             changed()
@@ -636,11 +642,11 @@ local function slider(y, key, labelStr, fmt, unit, onChange, opts)
             sliderFrame:SetValueStep(stepSize)
         end
         sliderFrame:SetValue(v)
-        val:SetText(string.format(fmtNow(), OrbMath.Snap(v, low, high, stepSize) or v))
+        val:SetText(valueText(OrbMath.Snap(v, low, high, stepSize) or v))
     end
-    attachValueEdit(row, key, val, range, unit, opts.hint)
+    attachValueEdit(row, key, val, range, unit, opts.hint, opts.words)
     addReset(row, key, { key }, function()
-        return string.format(fmtNow(), LOOK[key] and lookDefault(key) or ns.defaults[key])
+        return valueText(LOOK[key] and lookDefault(key) or ns.defaults[key])
     end, LOOK[key] and LOOK_RESET or nil, opts.resetX)
     if opts.tip then
         sliderFrame:SetScript("OnEnter", function(self)

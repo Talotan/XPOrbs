@@ -457,6 +457,38 @@ function OrbMath.GlowIntensity(percent)
     return k, 0.8 + 0.2 * k
 end
 
+local function isFinite(v)
+    return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+-- The visible part of a span of width 2 * halfWidth centred at `centre`, cropped to [lo, hi]. Returns left, right and
+-- the matching texcoords u0, u1 (0..1 across the uncropped width), or nil when nothing would be visible (an empty
+-- window, a non-positive halfWidth, a span that misses the window or only touches its edge, or non-finite input).
+function OrbMath.CropSpan(centre, halfWidth, lo, hi)
+    if not (isFinite(centre) and isFinite(halfWidth) and isFinite(lo) and isFinite(hi)) then
+        return nil
+    end
+    if halfWidth <= 0 or hi <= lo then
+        return nil
+    end
+    local spanLeft = centre - halfWidth
+    local left, right = max(spanLeft, lo), min(centre + halfWidth, hi)
+    if right <= left then
+        return nil
+    end
+    local width = 2 * halfWidth
+    return left, right, (left - spanLeft) / width, (right - spanLeft) / width
+end
+
+-- Height of the horizontal arrival flash on an XP bar: a positive setting is used as is; 0 (Auto) is 1.75 x the bar's
+-- height, clamped to [8, 64].
+function OrbMath.GlowBarHeight(barH, setting)
+    if type(setting) == "number" and setting > 0 then
+        return setting
+    end
+    return clamp((type(barH) == "number" and barH or 0) * 1.75, 8, 64)
+end
+
 -- Landing point plus the user's offset (UIParent px). Non-numeric offsets count as 0.
 local function finiteOr0(v)
     if type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then

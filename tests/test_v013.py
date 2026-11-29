@@ -271,9 +271,9 @@ def test_scroll_frame_exists_with_the_specified_anchors_and_content_height(m):
         -74,
     )  # under the tab strip
     assert pts[1][0] == "BOTTOMRIGHT" and (pts[1][3], pts[1][4]) == (-28, 44)
-    # CONTENT_H is the tallest tab (Flight); the scroll child's own height is that tab's
+    # CONTENT_H is the tallest tab (Arrival); the scroll child's own height is that tab's
     assert o.child.width == 584 and o.child.height == o.tabHeights.General
-    assert o.CONTENT_H == max(o.tabHeights.values()) == o.tabHeights.Flight
+    assert o.CONTENT_H == max(o.tabHeights.values()) == o.tabHeights.Arrival
 
 
 def test_scroll_template_falls_back(env):
@@ -1229,11 +1229,12 @@ def test_turning_glow_off_mid_flash_hides_it(m):
 
 
 def test_bar_shape_is_the_horizontal_flash(m):
+    m.stub.xp, m.stub.xpMax = 500, 1000  # mid-bar: the flash is not cropped at an end of the 800 px bar
     m.slash("test 5")
     fl = run_until_flash(m)
     assert "media\\flash" in fl.calls["SetTexture"][1]
     assert fl.width == pytest.approx(14 * 12) and fl.height == pytest.approx(
-        14 * 12 / 7
+        10 * 1.75  # Auto: 1.75 x the 10 px bar
     )
 
 
@@ -1287,6 +1288,7 @@ def test_switching_shapes_swaps_the_texture_back(m):
     assert "media\\orb" in fl.calls["SetTexture"][1]
     m.run(3)
     m.db.glowShape = "bar"
+    m.stub.xp, m.stub.xpMax = 500, 1000  # mid-bar: the flash is not cropped at an end of the 800 px bar
     m.slash("test 5")
     fl = run_until_flash(m)
     assert "media\\flash" in fl.calls["SetTexture"][1] and fl.width == pytest.approx(
@@ -1337,9 +1339,8 @@ def test_bar_shape_still_aims_at_the_fill_edge(m):
     m.stub.xp, m.stub.xpMax = 250, 1000
     m.slash("test 5")
     fl = run_until_flash(m)
-    assert fl.points[1][4] == pytest.approx(600) and fl.points[1][5] == pytest.approx(
-        25
-    )
+    assert fl.points[1][4] + fl.width / 2 == pytest.approx(600)  # centred on the edge (not cropped there)
+    assert fl.points[1][5] == pytest.approx(25)
 
 
 def test_glow_shape_aim_with_the_glow_off(m):

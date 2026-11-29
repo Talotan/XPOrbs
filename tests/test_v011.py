@@ -84,7 +84,9 @@ def test_stream_style_starts_at_the_estimate_not_the_portrait(env):
     g.stub.setTargetFrame(250, 900, True)
     kill_with_secret_pos_plate(g)
     (b,) = g.bursts()
-    assert (b["x"], b["y"]) == (b["ex"], b["ey"]) != (250, 900) and g.has_log("origin=estimate plate=no")
+    assert (b["x"], b["y"]) == (b["ex"], b["ey"]) != (250, 900) and g.has_log(
+        "origin=estimate plate=no"
+    )
 
 
 def test_test_command_popstream_starts_at_the_estimate_not_the_portrait(env):
@@ -93,7 +95,9 @@ def test_test_command_popstream_starts_at_the_estimate_not_the_portrait(env):
     g.stub.plates["target"] = plate
     g.stub.setTargetFrame(250, 900, True)
     g.slash("test 5 popstream")
-    assert chat_lines(g)[-1].endswith("pop=yes stream=estimate style=popstream/nameplate")
+    assert chat_lines(g)[-1].endswith(
+        "pop=yes stream=estimate style=popstream/nameplate"
+    )
 
 
 def test_crossfade_kill_logs_origin_estimate_and_orbs_fly_from_it(env):
@@ -152,7 +156,9 @@ def test_crossfade_hold_shows_only_copy_a_blooming_at_the_plate(env):
     e = 1 - (1 - h) ** 3
     orb = a_orb(g)
     assert orb.alpha == pytest.approx(0.5)  # XF_FADE_IN 0.06
-    assert math.hypot(orb.points[1][4], orb.points[1][5]) == pytest.approx(RING * e, abs=0.01)
+    assert math.hypot(orb.points[1][4], orb.points[1][5]) == pytest.approx(
+        RING * e, abs=0.01
+    )
     assert orb.width == pytest.approx(g.db.size * GLOW * (1 + 0.6 * (1 - e)))
     (G,) = pop_frames(g)
     assert G.shown and all(len(t.points) == 1 for t in pop_textures(g))
@@ -165,7 +171,9 @@ def test_crossfade_hold_ends_at_bloom_radius_and_normal_size(env):
     assert stream_textures(g) == []
     orb = a_orb(g)
     assert orb.alpha == pytest.approx(1)
-    assert math.hypot(orb.points[1][4], orb.points[1][5]) == pytest.approx(RING, abs=0.01)
+    assert math.hypot(orb.points[1][4], orb.points[1][5]) == pytest.approx(
+        RING, abs=0.01
+    )
     assert orb.width == pytest.approx(g.db.size * GLOW, rel=1e-3)
 
 
@@ -181,10 +189,16 @@ def test_crossfade_alpha_is_zero_at_birth_then_fades_in(env):
 def test_crossfade_flight_is_the_short_last_stretch(env):
     g = make(env)
     xf_burst(g)
-    dur = g.db.flightTime * 0.40  # copy B flies 0.40 x flightTime (jitter factor 1.0 at random 0.5)
-    start = DELAY + 0.24 + 0.075 + 0.26 + 0.10  # hold: bloom + leave start + leave + gap (random 0.5)
+    dur = (
+        g.db.flightTime * 0.40
+    )  # copy B flies 0.40 x flightTime (jitter factor 1.0 at random 0.5)
+    start = (
+        DELAY + 0.24 + 0.075 + 0.26 + 0.10
+    )  # hold: bloom + leave start + leave + gap (random 0.5)
     g.stub.tick(start + 0.5 * dur)
-    assert a_orb_count(g) == 0 and len(stream_textures(g)) == 3  # copy A is long gone; only B flies
+    assert (
+        a_orb_count(g) == 0 and len(stream_textures(g)) == 3
+    )  # copy A is long gone; only B flies
     g.stub.tick(0.5 * dur - 0.01)  # still flying just before the end
     assert g.orbs.Info(g.orbs)[1] > 0
     g.stub.tick(0.02)
@@ -204,8 +218,12 @@ def arrival_time(g, step=0.005, limit=4.0):
 def test_crossfade_arrival_time_follows_its_own_timeline(env):
     g2 = make(env)
     xf_burst(g2, n=3)
-    xf = arrival_time(g2)  # delay + bloom + leave start + leave + gap + flight (the last orb: stagger up to 0.08)
-    assert DELAY + 0.24 + 0.075 + 0.26 + 0.10 + g2.db.flightTime * 0.40 - 0.01 <= xf <= 1.6
+    xf = arrival_time(
+        g2
+    )  # delay + bloom + leave start + leave + gap + flight (the last orb: stagger up to 0.08)
+    assert (
+        DELAY + 0.24 + 0.075 + 0.26 + 0.10 + g2.db.flightTime * 0.40 - 0.01 <= xf <= 1.6
+    )
 
 
 def test_pop_ease_default_unchanged_and_weighted(env):
@@ -280,7 +298,11 @@ def test_arrival_flash_is_tinted_towards_white(env):
         fl = [
             f
             for f in g.stub.frames.values()
-            if f.kind == "Texture" and f.shown and f.width == g.db.size * 12
+            if f.kind == "Texture"
+            and f.shown
+            and f.calls
+            and f.calls["SetTexture"]
+            and str(f.calls["SetTexture"][1]).endswith("media\\flash")
         ]
         if fl:
             flash = fl[0]

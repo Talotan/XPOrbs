@@ -362,7 +362,9 @@ def test_stream_style_starts_at_the_estimate(env):
     g.stub.setTargetFrame(250, 900, False)
     kill_after_hover(g, 0.3)
     (b,) = g.bursts()
-    assert (b["x"], b["y"]) == (b["ex"], b["ey"]) != (250, 900)  # the estimate, no longer the target frame
+    assert (
+        (b["x"], b["y"]) == (b["ex"], b["ey"]) != (250, 900)
+    )  # the estimate, no longer the target frame
     assert g.has_log("origin=estimate plate=no")
 
 
@@ -558,8 +560,14 @@ def test_test_command_uses_target_estimate_and_prints_it(env):
     assert g.stub.restrictedHits == 0
 
 
+def is_flash_art(tex):
+    """The horizontal arrival flash texture (not an orb): it was given the flash media file."""
+    art = tex.calls and tex.calls["SetTexture"]
+    return bool(art) and str(art[1]).endswith("media\\flash")
+
+
 def test_flash_and_tunables_smoke(env):
-    """Arrival flash is bigger and brighter (alpha 0.6 + 0.08/arrival, w = size*12, h = w/7, 0.4 s)."""
+    """Arrival flash is bigger and brighter (alpha 0.6 + 0.08/arrival, w = size*12 cropped to the bar, 0.4 s)."""
     g = make(env)
     burst(g, n=1, x=300, y=300, kind="kill")
     for _ in range(200):
@@ -567,15 +575,19 @@ def test_flash_and_tunables_smoke(env):
         flashes = [
             f
             for f in g.stub.frames.values()
-            if f.kind == "Texture" and f.shown and f.width == g.db.size * 12
+            if f.kind == "Texture" and f.shown and is_flash_art(f)
         ]
         if flashes:
             break
     else:
         pytest.fail("flash never shown")
     f = flashes[0]
-    assert f.height == pytest.approx(g.db.size * 12 / 7)
-    assert f.alpha == pytest.approx(0.68 * (1 - 0.01 / 0.4), abs=0.005)  # one 10 ms step into the 0.4 s fade
+    assert f.height == pytest.approx(
+        10 * 1.75
+    )  # on the 10 px bar: Auto height, 1.75 x the bar
+    assert f.alpha == pytest.approx(
+        0.68 * (1 - 0.01 / 0.4), abs=0.005
+    )  # one 10 ms step into the 0.4 s fade
     for _ in range(50):
         g.stub.tick(0.01)
     assert not any(t.shown for t in flashes)

@@ -74,6 +74,7 @@ ns.defaults = {
     -- (circular glow at the frame centre)
     glowShape = "bar",
     glowIntensity = 100, -- arrival flash strength in percent (25-200): scales its alpha and, a little, its size
+    glowHeight = 0, -- px height of the horizontal flash on a bar; 0 = Auto (follows the bar's height)
     -- where on the XP bar frame orbs land: "fill" (the XP fill edge on a bar, the centre of a round frame) or one of
     -- ns.AIM_POINTS (a corner, edge or the centre). The offsets below are added to whichever it is
     targetAnchor = "fill",
@@ -108,6 +109,7 @@ ns.ranges = {
     glowOffsetX = { -200, 200, 1 },
     glowOffsetY = { -200, 200, 1 },
     glowIntensity = { 25, 200, 5 },
+    glowHeight = { 0, 64, 2 },
     soundVolume = { 100, 250, 25 }, -- one folder of chime files per step: media/chime/<volume>/
 }
 

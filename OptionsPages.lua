@@ -572,6 +572,20 @@ local function buildArrival(y)
     postRefresh[#postRefresh + 1] = function()
         setDim(Options.rows.glowIntensity, { Options.controls.glowIntensity }, settings().glow ~= false)
     end
+    y = y + 32
+    slider(y, "glowHeight", "Glow height", "%d px", " px", nil, {
+        tip = "Height of the glow on your XP bar. Auto follows the bar's height. "
+            .. "Only used when Target frame shape is Horizontal.",
+        words = { auto = 0 },
+        text = function(v)
+            return v == 0 and "Auto" or string.format("%d px", v)
+        end,
+    })
+    postRefresh[#postRefresh + 1] = function()
+        -- only the horizontal flash on a bar has a height to set
+        local on = settings().glow ~= false and settings().glowShape == "bar"
+        setDim(Options.rows.glowHeight, { Options.controls.glowHeight }, on)
+    end
     return choiceRow(ORB_LAYER_DROPDOWN, y + 40) -- a group gap above it
 end
 
