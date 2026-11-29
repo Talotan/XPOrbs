@@ -15,6 +15,9 @@ centre, centre-right, unknown) with one column per path, on a 2560x1440 screen s
 the screen
 border drawn so leaving it is obvious; and paths-starts.png comparing Popstream (Direct) at a detected vs an unknown
 origin and the Helix start spread. These mirror the bow direction, control-point clamp and start shapes of Burst.
+Compare mode (`--compare OLD_ORBMATH_LUA OUTDIR`): the same flights, seeds and layout drawn with an old copy of
+OrbMath.lua and with this tree's, as paths[-set]-before.png / -after.png pairs (the grid, the centre sweep, Chaos and
+Helix on top bars, the stream after a nameplate pop).
 GIF (default dist/paths-preview.gif): the three paths side by side, animated over the real flight time at 30 fps with
 12 orbs each, trails, a dark background.
 A dot's size and alpha follow the helix depth. The maths is the real OrbMath and mirrors Burst (the control-point
@@ -57,12 +60,13 @@ MARGIN = 110  # px around a flight's bounding box (the Chaos amplitude reaches a
 FPS = 30
 
 
-def load_orbmath():
+def load_orbmath(path=None):
+    """The OrbMath table of logic/OrbMath.lua, or of another copy of that file (--compare loads an old one)."""
     lua = lupa_rt.LuaRuntime(unpack_returned_tuples=True)
     ns = lua.table()
     loader = lua.eval("function(src, name) return loadstring(src, name) end")
     chunk = loader(
-        (ROOT / "logic" / "OrbMath.lua").read_text(encoding="utf-8"), "@OrbMath.lua"
+        (Path(path) if path else ROOT / "logic" / "OrbMath.lua").read_text(encoding="utf-8"), "@OrbMath.lua"
     )
     chunk("XPOrbs", ns)
     return ns["OrbMath"]
@@ -219,10 +223,9 @@ class Panel:
         )
         self.image.paste(ImageChops.add(self.image.crop(clipped), sprite), clipped[:2])
 
-    def label(self, text):
-        self.draw.text(
-            (8, 6), text, fill=(230, 230, 240, 255), font=ImageFont.load_default()
-        )
+    def label(self, text, size=None):
+        font = ImageFont.load_default(size=size) if size else ImageFont.load_default()
+        self.draw.text((8, 6), text, fill=(230, 230, 240, 255), font=font)
 
 
 def fit(start, end, margin=MARGIN):
@@ -405,15 +408,17 @@ def draw_flights(panel, om, orbs):
             panel.dot(flight_point(om, orb, 0.55 - step * GHOST_STEP), size_k, alpha_k)
 
 
-def screen_panel(om, kind, start, end, label, seed, scale, origin="point", count=10):
-    """The whole screen at `scale`, the border in red so leaving it is obvious."""
+def screen_panel(om, kind, start, end, label, seed, scale, origin="point", count=10, popstream=False, font_size=None, header=0):
+    """The whole screen at `scale`, the border in red so leaving it is obvious. popstream: the stream after a
+    nameplate pop (see make_orbs). header: px of label strip above the screen (so a label never covers a bar)."""
     width, height = UIPARENT
-    panel = Panel((round(width * scale), round(height * scale)), (0, 0), scale)
+    panel = Panel((round(width * scale), round(height * scale) + header), (0, 0), scale)
     panel.marker(start, (120, 220, 140))
     panel.marker(end, (240, 200, 90))
-    draw_flights(panel, om, make_orbs(om, kind, start, end, count, random.Random(seed), screen=UIPARENT, origin=origin))
-    panel.draw.rectangle([0, 0, panel.size[0] - 1, panel.size[1] - 1], outline=(230, 60, 60, 255), width=2)
-    panel.label(label)
+    orbs = make_orbs(om, kind, start, end, count, random.Random(seed), popstream=popstream, screen=UIPARENT, origin=origin)
+    draw_flights(panel, om, orbs)
+    panel.draw.rectangle([0, header, panel.size[0] - 1, panel.size[1] - 1], outline=(230, 60, 60, 255), width=2)
+    panel.label(label, font_size)
     return panel.image
 
 
@@ -467,13 +472,16 @@ def streampop_panel(om, kind, start, end, label, seed, scale, origin):
     return panel.image
 
 
-def sheet_of(rows, output):
-    """Paste rows of equally sized images into one PNG."""
+def sheet_of(rows, output, title=None):
+    """Paste rows of equally sized images into one PNG (under a title strip when given)."""
     cell_w, cell_h = rows[0][0].size
-    sheet = Image.new("RGB", (len(rows[0]) * (cell_w + 8) + 8, len(rows) * (cell_h + 8) + 8), (40, 42, 54))
+    top = 34 if title else 0
+    sheet = Image.new("RGB", (len(rows[0]) * (cell_w + 8) + 8, top + len(rows) * (cell_h + 8) + 8), (40, 42, 54))
+    if title:
+        ImageDraw.Draw(sheet).text((12, 8), title, fill=(255, 255, 255), font=ImageFont.load_default(size=20))
     for row, images in enumerate(rows):
         for column, image in enumerate(images):
-            sheet.paste(image, (8 + column * (cell_w + 8), 8 + row * (cell_h + 8)))
+            sheet.paste(image, (8 + column * (cell_w + 8), top + 8 + row * (cell_h + 8)))
     output.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(output)
     print(output)
@@ -514,8 +522,84 @@ def scenarios(om, directory):
     sheet_of(rows, directory / "paths-starts.png")
 
 
+# --compare: the same flights drawn with an old and a new OrbMath.lua, sheet by sheet, identical in layout and seeds.
+COMPARE_BARS = (
+    ("top-left", (0.12, 0.965)),
+    ("top-centre", (0.5, 0.985)),
+    ("top-right", (0.86, 0.965)),
+    ("bottom-centre", (0.5, 0.03)),
+)
+COMPARE_MOBS = (
+    ("mob left", (0.2, 0.5)),
+    ("mob centre", (0.5, 0.5)),
+    ("mob right", (0.8, 0.5)),
+    ("mob high", (0.3, 0.75)),
+)
+SWEEP_XS = (0.46, 0.48, 0.50, 0.52, 0.54)
+COMPARE_SEED, COMPARE_FONT, COMPARE_HEADER = 5, 15, 24
+
+
+def ui_point(fraction):
+    return fraction[0] * UIPARENT[0], fraction[1] * UIPARENT[1]
+
+
+def compare_sheets(directory, old_path):
+    """Writes paths[-<set>]-before.png (the old OrbMath file) and paths[-<set>]-after.png (this tree's), one pair per set
+    of scenarios: the grid (Smooth, every bar by every mob start), the centre sweep (a top-centre bar, the start x
+    walking across the screen centre), Chaos and Helix on the top bars, and the stream after a nameplate pop."""
+    versions = (("before", load_orbmath(old_path), "BEFORE"), ("after", load_orbmath(), "AFTER"))
+
+    def grid(kind, bars, scale, popstream=False):
+        def build(om):
+            return [
+                [
+                    screen_panel(om, kind, ui_point(mob), ui_point(bar), f"{PATH_TITLE[kind]}{' popstream' if popstream else ''}: "
+                                 f"bar {bar_name}, {mob_name}", COMPARE_SEED, scale, "point", 10, popstream, COMPARE_FONT, COMPARE_HEADER)
+                    for mob_name, mob in COMPARE_MOBS
+                ]
+                for bar_name, bar in bars
+            ]
+        return build
+
+    def sweep(om, scale=0.228):
+        bar = ui_point(dict(COMPARE_BARS)["top-centre"])
+        return [
+            [
+                screen_panel(om, kind, ui_point((x, 0.5)), bar, f"{PATH_TITLE[kind]}: start x {x:.2f}, y 0.50 -> top-centre", COMPARE_SEED, scale,
+                             "point", 10, False, COMPARE_FONT, COMPARE_HEADER)
+                for x in SWEEP_XS
+            ]
+            for kind in PATHS
+        ]
+
+    top_bars = COMPARE_BARS[:3]
+
+    def chaos_helix(om):
+        return grid("chaos", top_bars, 0.25)(om) + grid("helix", top_bars, 0.25)(om)
+
+    def popstream(om):
+        return grid("smooth", top_bars, 0.25, True)(om) + grid("helix", top_bars, 0.25, True)(om) + grid(
+            "chaos", top_bars[1:2], 0.25, True)(om)
+
+    sets = (
+        ("paths", "Smooth, bars x mob starts", grid("smooth", COMPARE_BARS, 0.25)),
+        ("paths-sweep", "Centre sweep: start x across the screen centre, top-centre bar", sweep),
+        ("paths-chaos-helix", "Chaos and Helix on the top bars", chaos_helix),
+        ("paths-popstream", "Stream after a nameplate pop, top bars", popstream),
+    )
+    for name, title, build in sets:
+        for suffix, om, word in versions:
+            sheet_of(build(om), directory / f"{name}-{suffix}.png", f"{word}: {title}")
+
+
 def main():
     args = sys.argv[1:]
+    if "--compare" in args:
+        rest = args[args.index("--compare") + 1:]
+        if len(rest) != 2:
+            raise SystemExit("usage: preview_paths.py --compare OLD_ORBMATH_LUA OUTDIR")
+        compare_sheets(Path(rest[1]), Path(rest[0]))
+        return
     make_gif = "--gif" in args
     paths = [Path(a) for a in args if not a.startswith("--")]
     om = load_orbmath()

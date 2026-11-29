@@ -542,33 +542,252 @@ def test_bow_vector_is_up_for_level_and_downward_flights(om):
 
 
 def test_bow_vector_turns_sideways_as_the_flight_climbs(om):
-    # straight up: the bow is horizontal, on the requested side
-    bx, by = om.BowVector(900, 100, 900, 1000, W, H, 1)
+    # (destinations at or below half the screen height: the rule for a low bar) straight up: the bow is horizontal,
+    # on the requested side
+    bx, by = om.BowVector(900, 100, 900, 500, W, H, 1)
     assert (bx, by) == pytest.approx((1, 0), abs=1e-9)
-    bx, by = om.BowVector(900, 100, 900, 1000, W, H, -1)
+    bx, by = om.BowVector(900, 100, 900, 500, W, H, -1)
     assert (bx, by) == pytest.approx((-1, 0), abs=1e-9)
     for rise in (0.05, 0.1, 0.25, 0.5, 0.8):
         for side in (1, -1):
-            bx, by = om.BowVector(500, 500, 500 + 1000, 500 + 1000 * rise / math.sqrt(1 - rise * rise), W, H, side)
+            bx, by = om.BowVector(500, 0, 500 + 400, 400 * rise / math.sqrt(1 - rise * rise), W, H, side)
             assert math.hypot(bx, by) == pytest.approx(1)
             assert bx * side > 0  # the bow always leans to the requested side
     # a weak climb bows mostly up, a steep one mostly sideways
-    assert om.BowVector(500, 500, 1500, 560, W, H, 1)[1] > om.BowVector(500, 500, 1000, 1500, W, H, 1)[1]
+    assert om.BowVector(500, 500, 1500, 560, W, H, 1)[1] > om.BowVector(500, 0, 900, 500, W, H, 1)[1]
 
 
 def test_bow_side_is_the_perpendicular_with_more_room(om):
     # a climb to a top-right bar: the right-hand perpendicular points down-right (lots of room), the left one up-left
-    assert om.BowSide(960, 540, 1650, 930, W, H) == 1
-    # to a top-centre bar from the middle: both are level; the tie goes to the right
-    assert om.BowSide(960, 300, 960, 1060, W, H) == 1
+    assert om.BowSide(960, 540, 1650, 930, W, H) > 0.3
+    # to a top-centre bar from the middle: both are level, the rooms tie
+    assert om.BowSide(960, 300, 960, 1060, W, H) == pytest.approx(0, abs=1e-12)
     # up the right-hand side of the screen: the room is to the left
-    assert om.BowSide(1700, 300, 1700, 1060, W, H) == -1
-    # a flight with no length
-    assert om.BowSide(500, 500, 500, 500, W, H) == 1
+    assert om.BowSide(1700, 300, 1700, 1060, W, H) < -0.5
+    # a flight with no length has no side
+    assert om.BowSide(500, 500, 500, 500, W, H) == 0
     # no side given: BowVector picks the same one
     args = (1700, 300, 1700, 1060, W, H)
-    assert tuple(om.BowVector(*args)) == tuple(om.BowVector(*args, -1))
+    assert tuple(om.BowVector(*args)) == tuple(om.BowVector(*args, om.BowSide(*args)))
     assert om.BowVector(*args)[0] < 0
+
+
+# ---- the continuous side and the top-bar bow (1.5.0)
+
+
+def old_room_along(from_x, from_y, dir_x, dir_y, w, h):
+    room = math.inf
+    if dir_x > 1e-6:
+        room = min(room, (w - from_x) / dir_x)
+    elif dir_x < -1e-6:
+        room = min(room, from_x / -dir_x)
+    if dir_y > 1e-6:
+        room = min(room, (h - from_y) / dir_y)
+    elif dir_y < -1e-6:
+        room = min(room, from_y / -dir_y)
+    return room
+
+
+def old_bow_side(sx, sy, dx, dy, w, h):
+    """BowSide as it was before the continuous side (the regression lock): the hard 1 / -1."""
+    vx, vy = dx - sx, dy - sy
+    length = math.sqrt(vx * vx + vy * vy)
+    if length < 1e-6:
+        return 1
+    vx, vy = vx / length, vy / length
+    mid_x, mid_y = (sx + dx) / 2, (sy + dy) / 2
+    right = old_room_along(mid_x, mid_y, vy, -vx, w, h)
+    left = old_room_along(mid_x, mid_y, -vy, vx, w, h)
+    return 1 if right >= left else -1
+
+
+def smoothstep(low, high, v):
+    t = min(max((v - low) / (high - low), 0), 1)
+    return t * t * (3 - 2 * t)
+
+
+def old_bow_vector(sx, sy, dx, dy, w, h, side=None):
+    """BowVector as it was before the top-bar rule (the regression lock)."""
+    vx, vy = dx - sx, dy - sy
+    length = math.sqrt(vx * vx + vy * vy)
+    if length < 1e-6:
+        return 0, 1
+    vx, vy = vx / length, vy / length
+    weight = smoothstep(0, 0.5, vy)
+    if weight <= 0:
+        return 0, 1
+    side = side or old_bow_side(sx, sy, dx, dy, w, h)
+    perp_x, perp_y = vy, -vx
+    if side < 0:
+        perp_x, perp_y = -vy, vx
+    bow_x, bow_y = weight * perp_x, (1 - weight) + weight * perp_y
+    bow_length = math.sqrt(bow_x * bow_x + bow_y * bow_y)
+    if bow_length < 1e-6:
+        return 0, 1
+    return bow_x / bow_length, bow_y / bow_length
+
+
+TOP_BARS = {"top-left": (0.12 * W, 0.965 * H), "top-centre": (0.5 * W, 0.985 * H), "top-right": (0.86 * W, 0.965 * H)}
+
+
+def test_bow_side_sign_is_the_old_hard_choice(om):
+    rng = random.Random(7)
+    for _ in range(3000):
+        args = (rng.uniform(0, W), rng.uniform(0, H), rng.uniform(0, W), rng.uniform(0, H), W, H)
+        side = om.BowSide(*args)
+        assert -1 <= side <= 1
+        assert (1 if side >= 0 else -1) == old_bow_side(*args)
+
+
+def test_bow_side_is_full_when_all_the_room_is_on_one_side(om):
+    s = om.BowSide(30, 500, 30, 600, W, H)  # a climb hard against the left edge: the room is to the right
+    assert s > 0.9
+    assert om.BowSide(W - 30, 500, W - 30, 600, W, H) < -0.9
+
+
+def test_low_destinations_are_bit_identical_to_the_old_bow(om):
+    """The regression guard: a destination at or below half the screen height (every bottom bar) bows exactly as before
+    the top-bar rule, for either given side, a nil side and a continuous side, climbing flights included."""
+    rng = random.Random(1234)
+    checked = climbing = 0
+    for _ in range(6000):
+        sx, sy = rng.uniform(0, W), rng.uniform(0, H)
+        dx, dy = rng.uniform(0, W), rng.uniform(0, 0.5 * H)
+        if rng.random() < 0.1:
+            dy = 0.5 * H  # right on the boundary
+        climbing += dy > sy
+        for side in (1, -1, None):
+            want = old_bow_vector(sx, sy, dx, dy, W, H, side)
+            args = (sx, sy, dx, dy, W, H) if side is None else (sx, sy, dx, dy, W, H, side)
+            assert tuple(om.BowVector(*args)) == want, (sx, sy, dx, dy, side)
+            checked += 1
+        cont = rng.uniform(-1, 1)  # a continuous side acts through its sign only
+        hard = 1 if cont >= 0 else -1
+        assert tuple(om.BowVector(sx, sy, dx, dy, W, H, cont)) == old_bow_vector(sx, sy, dx, dy, W, H, hard)
+    assert checked == 18000 and climbing > 500
+
+
+def bow_and_second_control(om, start, dest, c1_rand=0.5):
+    """The bow and the clamped second control point of one orb, as Burst computes them."""
+    side = om.BowSide(start[0], start[1], dest[0], dest[1], W, H)
+    bow = tuple(om.BowVector(start[0], start[1], dest[0], dest[1], W, H, side))
+    c1 = tuple(om.PopControl(1, 1, start[0], start[1], lambda: c1_rand, None, None, *bow))[:2]
+    c2 = tuple(om.HomeControl(c1[0], c1[1], dest[0], dest[1], math.dist(start, dest), *bow))
+    c2 = tuple(om.ClampToScreen(c2[0], c2[1], W, H, 0.04 * H, dest[0], dest[1]))
+    return bow, c2
+
+
+@pytest.mark.parametrize("bar", list(TOP_BARS))
+@pytest.mark.parametrize("start_y", [0.3, 0.5, 0.75])
+def test_sweeping_the_start_across_the_screen_never_jumps_the_bow(om, bar, start_y):
+    dest = TOP_BARS[bar]
+    prev, worst_bow, worst_c2 = None, 0, 0
+    for x in range(0, W + 1, 4):
+        now = bow_and_second_control(om, (x, start_y * H), dest)
+        if prev:
+            worst_bow = max(worst_bow, math.dist(now[0], prev[0]))
+            worst_c2 = max(worst_c2, math.dist(now[1], prev[1]))
+        prev = now
+    # measured about 0.03 and 4 px per 4 px step at most (the old hard side jumped by up to 2.0, and by hundreds of px)
+    assert worst_bow < 0.05 and worst_c2 < 8
+
+
+def test_the_old_bow_did_jump_at_screen_centre(om):
+    """Documents why: the frozen old rule flips the bow between two starts a few px either side of the centre."""
+    dest = TOP_BARS["top-centre"]
+    left = old_bow_vector(0.5 * W - 3, 0.5 * H, dest[0], dest[1], W, H)
+    right = old_bow_vector(0.5 * W + 3, 0.5 * H, dest[0], dest[1], W, H)
+    assert math.dist(left, right) > 0.3
+
+
+def test_the_bow_is_smooth_across_the_centre_of_a_top_centre_bar(om):
+    dest = TOP_BARS["top-centre"]
+    prev = None
+    for x in range(int(0.5 * W) - 60, int(0.5 * W) + 61, 2):
+        now = bow_and_second_control(om, (x, 0.5 * H), dest)
+        if prev:
+            assert math.dist(now[0], prev[0]) < 0.01 and math.dist(now[1], prev[1]) < 2
+        prev = now
+
+
+def test_the_bow_is_continuous_in_the_destination_height_through_the_blend(om):
+    start = (0.3 * W, 0.3 * H)
+    prev = None
+    for tenth in range(int(0.45 * H * 10), int(0.75 * H * 10), 2):  # 0.2 px steps
+        dest = (0.6 * W, tenth / 10)
+        bow = tuple(om.BowVector(*start, *dest, W, H, om.BowSide(*start, *dest, W, H)))
+        if prev:
+            assert math.dist(bow, prev) < 0.01
+        prev = bow
+    # the blend really happens: half-way up the band is between the two rules
+    low = tuple(om.BowVector(*start, 0.6 * W, 0.5 * H, W, H, 1))
+    high = tuple(om.BowVector(*start, 0.6 * W, 0.7 * H, W, H, 1))
+    mid = tuple(om.BowVector(*start, 0.6 * W, 0.6 * H, W, H, 1))
+    assert low != high
+    assert mid not in (low, high)
+
+
+def test_the_bow_is_continuous_as_the_flight_goes_level_and_then_downward(om):
+    dest = TOP_BARS["top-centre"]
+    prev = None
+    for tenth in range(int(0.9 * H * 10), int(H * 10), 5):  # the start's height crosses the bar's
+        start = (0.3 * W, tenth / 10)
+        bow = tuple(om.BowVector(*start, *dest, W, H, om.BowSide(*start, *dest, W, H)))
+        if prev:
+            assert math.dist(bow, prev) < 0.02
+        prev = bow
+
+
+def test_the_hard_sign_has_no_influence_on_a_top_bar(om):
+    """At u = 1 (a destination at or above 0.7 of the height) the result depends on the continuous side only."""
+    start, dest = (0.3 * W, 0.4 * H), TOP_BARS["top-centre"]
+    vx, vy = dest[0] - start[0], dest[1] - start[1]
+    g = smoothstep(0, 0.4, vy / math.hypot(vx, vy))
+    for side in (-0.9, -0.2, 0.0, 0.3, 1.0):
+        lean = side * 0.5
+        norm = math.sqrt(lean * lean + 1)
+        want = (g * lean / norm, g * (-1 / norm) + (1 - g))
+        assert tuple(om.BowVector(*start, *dest, W, H, side)) == pytest.approx(want, abs=1e-12)
+    # a side that changes sign (the hard choice flips) moves the bow by next to nothing
+    a = tuple(om.BowVector(*start, *dest, W, H, 1e-9))
+    b = tuple(om.BowVector(*start, *dest, W, H, -1e-9))
+    assert math.dist(a, b) < 1e-8
+
+
+def test_a_top_bar_is_entered_from_below_not_from_the_side(om):
+    """The direction from the (clamped) second control point to a top bar, for typical mid-screen starts."""
+    worst = 0
+    for dest in TOP_BARS.values():
+        for sx in range(int(0.15 * W), int(0.85 * W) + 1, 25):
+            for sy in (0.3, 0.4, 0.5, 0.6):
+                for c1_rand in (0.0, 0.5, 0.99):
+                    _, c2 = bow_and_second_control(om, (sx, sy * H), dest, c1_rand)
+                    angle = math.degrees(math.atan2(dest[0] - c2[0], dest[1] - c2[1]))  # 0 = straight up
+                    worst = max(worst, abs(angle))
+    # asserted range: within 35 degrees of straight up (the old rule came in at 60..90 on a diagonal)
+    assert worst < 35, worst
+
+
+def test_level_or_downward_flights_to_a_top_bar_still_bow_straight_up(om):
+    for dest in TOP_BARS.values():
+        for start in ((0.1 * W, dest[1]), (0.9 * W, dest[1]), (0.5 * W + 40, H), (0.2 * W, H)):
+            for side in (1, -1, 0.0, 0.4):
+                assert tuple(om.BowVector(*start, *dest, W, H, side)) == (0, 1)
+            assert tuple(om.BowVector(*start, *dest, W, H)) == (0, 1)
+
+
+def test_a_flight_with_no_length_to_a_top_bar_is_up(om):
+    dest = TOP_BARS["top-centre"]
+    assert tuple(om.BowVector(*dest, *dest, W, H)) == (0, 1)
+
+
+def test_the_bow_is_never_longer_than_one(om):
+    rng = random.Random(5)
+    for _ in range(3000):
+        start = (rng.uniform(0, W), rng.uniform(0, H))
+        dest = (rng.uniform(0, W), rng.uniform(0, H))
+        bx, by = om.BowVector(*start, *dest, W, H, rng.uniform(-1, 1))
+        assert math.hypot(bx, by) <= 1 + 1e-9
 
 
 def test_clamp_to_screen(om):

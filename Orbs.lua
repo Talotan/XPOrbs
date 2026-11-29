@@ -103,8 +103,9 @@ local XF_EASE_OUT = 0.70 -- ease-out weight of copy B's launch (PopEase default 
 -- point ctrlAhead * dist ahead along u, jittered sideways by +-ctrlJitter * dist (no lift); its trail
 -- ghosts sit behind it (along -u) during the fade-in, SHAPES.k.ghostGapK drawn diameters apart.
 -- ux, uy, bCentreX, bCentreY, leaveDistClamped are per-burst scratch (see XF_PROFILE.plan). The arcs of every style
--- share more of it (Burst has no upvalue to spare, so it lives here): screenW, screenH, bowSide (1 or -1, the side the
--- arcs bow to) and edgeMargin = edgeFraction * screen height, the base inset of the control points.
+-- share more of it (Burst has no upvalue to spare, so it lives here): screenW, screenH, bowSide (BowSide's continuous
+-- side in [-1, 1]: which way the arcs bow) and edgeMargin = edgeFraction * screen height, the base inset of the
+-- control points.
 local XF_PROFILE = { bloom = XF_HOLD, bsize = XF_BLOOM_SIZE, fadeIn = XF_FADE_IN,
     flight = 0.40, ease = XF_EASE_OUT, hold = XF_HOLD, rmin = XF_BLOOM_R, rmax = 36, drift = 8, born = 0.04,
     leave = true, leaveDist = 180, leaveTime = 0.26, leaveStagger = 0.15, gap = 0.10, bFade = 0.08, bSpread = 14,
@@ -1516,8 +1517,8 @@ function Orbs:Burst(params)
         stagger, spread, lift, fadeIn = STAGGER, nil, nil, FADE_IN
     end
     -- per-burst screen facts for the arcs (scratch fields of XF_PROFILE, Burst has no upvalue to spare): the screen
-    -- size, which side every orb bows to (the side with more room, see OrbMath.BowVector) and the base margin that
-    -- keeps the control points off the screen edge (each orb adds its path amplitude)
+    -- size, which side every orb bows to (the continuous side with more room, see OrbMath.BowSide / BowVector) and the
+    -- base margin that keeps the control points off the screen edge (each orb adds its path amplitude)
     XF_PROFILE.screenW, XF_PROFILE.screenH = UIParent:GetWidth(), UIParent:GetHeight()
     XF_PROFILE.bowSide = OrbMath.BowSide(crossfadeGroup and px or x, crossfadeGroup and py or y, dx, dy,
         XF_PROFILE.screenW, XF_PROFILE.screenH)

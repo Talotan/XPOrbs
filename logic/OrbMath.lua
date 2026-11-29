@@ -258,50 +258,83 @@ local function roomAlong(fromX, fromY, dirX, dirY, screenW, screenH)
     return room
 end
 
--- Which way a burst's arcs bow sideways: 1 (the right-hand perpendicular of the flight) or -1 (the left-hand one),
--- whichever has more room from the flight's midpoint to the edge of a screenW x screenH screen, measured along that
--- perpendicular itself (comparing horizontal room alone picks the side that points up into the top edge on a diagonal
--- climb). One value per burst, so every orb of it bows the same way.
+-- Which way a burst's arcs bow sideways, as a continuous side s in [-1, 1]: how much more room the right-hand
+-- perpendicular of the flight has than the left-hand one, measured from the flight's midpoint to the edge of a
+-- screenW x screenH screen along that perpendicular itself (comparing horizontal room alone picks the side that
+-- points up into the top edge on a diagonal climb). s = (right - left) / (|right| + |left|): +1 all the room is on
+-- the right, -1 all on the left, 0 when they tie; 0 too for a flight with no length. Its sign is the old hard choice
+-- (right >= left), but it fades through 0 instead of snapping where the two rooms cross (the screen centre, for a
+-- flight to a top-centre bar). One value per burst, so every orb of it bows the same way.
 function OrbMath.BowSide(startX, startY, destX, destY, screenW, screenH)
     local vx, vy = destX - startX, destY - startY
     local length = sqrt(vx * vx + vy * vy)
     if length < 1e-6 then
-        return 1
+        return 0
     end
     vx, vy = vx / length, vy / length
     local midX, midY = (startX + destX) / 2, (startY + destY) / 2
     local right = roomAlong(midX, midY, vy, -vx, screenW, screenH)
     local left = roomAlong(midX, midY, -vy, vx, screenW, screenH)
-    return right >= left and 1 or -1
+    local total = math.abs(right) + math.abs(left)
+    if total ~= total or total <= 0 or total == math.huge then
+        return 0
+    end
+    return clamp((right - left) / total, -1, 1)
 end
 
--- Unit direction (bowX, bowY) a flight bows along. For a bottom bar that is straight up (0, 1), the layout the curve
--- was designed for; a flight that climbs would bow off the top of the screen, so as it climbs the bow turns
--- sideways, onto the perpendicular of the flight on side sideSign (1 right, -1 left; nil = the side with more room,
--- see BowSide). w = smoothstep(0, 0.5, vy) of the flight's unit direction (vx, vy): level or downward
--- flights give w = 0 and exactly (0, 1); the bow is normalise((1 - w) * (0, 1) + w * perpendicular).
-function OrbMath.BowVector(startX, startY, destX, destY, screenW, screenH, sideSign)
+local TOP_LEAN = 0.5 -- sideways lean of the bow for a top bar, per unit of the continuous side
+
+-- Direction (bowX, bowY) a flight bows along (a unit vector, or a shorter one in the top-bar blend): the second
+-- control point of the curve sits 0.3 * distance from the destination along it (see HomeControl). `side` is
+-- BowSide's continuous side (nil = ask BowSide); its sign (>= 0 right, < 0 left) picks the hard side the low-bar
+-- rule below uses.
+--
+-- Low destinations (at or below half the screen height; u = 0): the layout the curve was designed for. The bow is
+-- straight up (0, 1), and as the flight climbs it turns sideways onto the perpendicular of the flight on the hard side:
+-- w = smoothstep(0, 0.5, vy) of the flight's unit direction (vx, vy), bow = normalise((1 - w) * (0, 1) + w * perp).
+-- Level or downward flights give exactly (0, 1). Every such result is the same number as before the top-bar rule.
+--
+-- High destinations (a top bar): sideways-and-up would swing the second control point off the screen and the orb in
+-- from the side at a right angle. Instead the bow turns DOWN: g = smoothstep(0, 0.4, vy) and the bow is
+-- g * normalise(side * TOP_LEAN, -1) + (1 - g) * (0, 1), so the second control point sits below the bar and the orb
+-- enters it from underneath, leaning slightly to the roomy side by the continuous side (no hard flip). Level and
+-- downward flights (g = 0) keep (0, 1). u = smoothstep(0.5, 0.7, destY / screenH) blends the two rules over the band
+-- between half and 0.7 of the screen height: result = (1 - u) * low + u * high. Not renormalised on purpose (a shorter
+-- bow is a straighter approach; renormalising would bring a flip back); at u = 1 the hard sign has no influence.
+-- A flight with no length is (0, 1).
+function OrbMath.BowVector(startX, startY, destX, destY, screenW, screenH, side)
     local vx, vy = destX - startX, destY - startY
     local length = sqrt(vx * vx + vy * vy)
     if length < 1e-6 then
         return 0, 1
     end
     vx, vy = vx / length, vy / length
+    side = side or OrbMath.BowSide(startX, startY, destX, destY, screenW, screenH)
+    local height = type(screenH) == "number" and screenH > 0 and destY / screenH or 0
+    local u = smoothstep(0.5, 0.7, height)
+    -- the low-destination bow, with the hard side
+    local oldX, oldY = 0, 1
     local weight = smoothstep(0, 0.5, vy)
-    if weight <= 0 then
-        return 0, 1
+    if weight > 0 then
+        local perpX, perpY = vy, -vx -- the right-hand perpendicular: its x is positive for a climbing flight
+        if side < 0 then
+            perpX, perpY = -vy, vx
+        end
+        local bowX, bowY = weight * perpX, (1 - weight) + weight * perpY
+        local bowLength = sqrt(bowX * bowX + bowY * bowY)
+        if bowLength >= 1e-6 then
+            oldX, oldY = bowX / bowLength, bowY / bowLength
+        end
     end
-    sideSign = sideSign or OrbMath.BowSide(startX, startY, destX, destY, screenW, screenH)
-    local perpX, perpY = vy, -vx -- the right-hand perpendicular: its x is positive for a climbing flight
-    if sideSign < 0 then
-        perpX, perpY = -vy, vx
+    if u <= 0 then
+        return oldX, oldY
     end
-    local bowX, bowY = weight * perpX, (1 - weight) + weight * perpY
-    local bowLength = sqrt(bowX * bowX + bowY * bowY)
-    if bowLength < 1e-6 then
-        return 0, 1
-    end
-    return bowX / bowLength, bowY / bowLength
+    -- the top-bar bow, with the continuous side
+    local lean = side * TOP_LEAN
+    local leanLength = sqrt(lean * lean + 1)
+    local g = smoothstep(0, 0.4, vy)
+    local newX, newY = g * (lean / leanLength), g * (-1 / leanLength) + (1 - g)
+    return (1 - u) * oldX + u * newX, (1 - u) * oldY + u * newY
 end
 
 -- The point (x, y) pulled into the screen rect [margin, w - margin] x [margin, h - margin] (a screen of w x h). A
