@@ -248,9 +248,9 @@ def same(m, a, b):
 
 
 def layers(m):
-    """The anchor's textures in draw order: underlay, body, second body pass, sparkle."""
+    """The anchor's textures in draw order: underlay, body, sparkle."""
     t = m.ns.Anchor.textures
-    return t[1], t[2], t[3], t[4]
+    return t[1], t[2], t[3]
 
 
 def base_body(m):
@@ -316,45 +316,28 @@ def test_the_anchor_frame_sits_above_the_settings_window_and_ignores_the_mouse(m
     assert frame.calls["SetFrameStrata"][1] == "FULLSCREEN_DIALOG"
     assert frame.calls["EnableMouse"][1] is False
     assert same(m, frame.createdParent, m.G.UIParent)
-    assert len(m.ns.Anchor.textures) == 4
+    assert len(m.ns.Anchor.textures) == 3
 
 
 def test_the_anchor_sits_where_orbs_would_land(m):
-    under, body, body2, spark = settled(m)
+    under, body, spark = settled(m)
     x, y = destination(m)
-    for tex in (under, body, body2, spark):
+    for tex in (under, body, spark):
         assert anchor_pos(m, tex) == pytest.approx((x, y))
     k = m.ns.OrbShapes.k
     size = m.db.shapeLook.starlight.size * SIZE_SCALE
     assert body.width == pytest.approx(size * k.glow)
-    assert body2.width == pytest.approx(body.width)
     assert under.width == pytest.approx(size * k.glow * k.underSize)
     assert spark.width == pytest.approx(size * k.sparkle)
 
 
 def test_every_layer_is_a_little_see_through(m):
-    under, body, body2, spark = settled(m)
+    under, body, spark = settled(m)
     k = m.ns.OrbShapes.k
     assert body.alpha == pytest.approx(ALPHA_SCALE)
-    assert body2.alpha == pytest.approx(ALPHA_SCALE)
     assert under.alpha == pytest.approx(k.underAlpha * ALPHA_SCALE)
     assert spark.alpha == pytest.approx(k.sparkleAlpha * ALPHA_SCALE)
 
-
-def test_the_second_body_pass_is_set_up_like_the_first_and_sits_above_it(m):
-    under, body, body2, spark = settled(m)
-    for call in ("SetTexture", "SetBlendMode", "SetVertexColor"):
-        assert list(body2.calls[call].values()) == list(body.calls[call].values()), call
-    assert body2.calls["SetBlendMode"][1] == "ADD" and body2.shown
-    # the same sublevel as the body (the later-created texture draws on top), and the sparkle's is higher
-    assert body2.calls["SetDrawLayer"][2] == body.calls["SetDrawLayer"][2] == 0
-    assert spark.calls["SetDrawLayer"][2] > 0
-    frames = list(m.stub.frames.values())
-
-    def created(tex):
-        return next(i for i, f in enumerate(frames) if same(m, f, tex))
-
-    assert created(body) < created(body2) < created(spark)
 
 
 def test_the_anchor_includes_the_landing_offsets(m):
@@ -379,23 +362,21 @@ def test_the_anchor_follows_a_changed_offset_after_a_tick(m):
 
 
 def test_the_anchor_follows_the_size_and_the_colour(m):
-    under, body, body2, spark = settled(m)
+    under, body, spark = settled(m)
     m.db.shapeLook.starlight.size = 30
     m.db.color = m.lua.table_from([1, 0, 0])
     m.stub.tick(0.11)
     assert body.width == pytest.approx(30 * SIZE_SCALE * m.ns.OrbShapes.k.glow)
     assert list(body.calls["SetVertexColor"].values()) == [1, 0, 0]
-    assert list(body2.calls["SetVertexColor"].values()) == [1, 0, 0]
     m.stub.setClass("MAGE", 0.25, 0.78, 0.92)
     m.db.classColor = True
     m.stub.tick(0.11)
     assert list(body.calls["SetVertexColor"].values()) == pytest.approx([0.25, 0.78, 0.92])
-    assert list(body2.calls["SetVertexColor"].values()) == pytest.approx([0.25, 0.78, 0.92])
 
 
 def test_the_sparkle_spins_every_frame(m):
     m.ns.Anchor.Show(m.ns.Anchor)
-    spark = layers(m)[3]
+    spark = layers(m)[2]
     m.stub.tick(0.01)
     first = spark.calls["SetRotation"][1]
     m.stub.tick(0.01)
@@ -409,7 +390,6 @@ def test_the_first_frame_is_already_small(m):
     m.ns.Anchor.Show(m.ns.Anchor)  # no tick yet: nothing may flash at full size
     assert all(t.shown for t in layers(m))
     assert layers(m)[1].width == pytest.approx(base_body(m) * POP_FROM)
-    assert layers(m)[2].width == pytest.approx(base_body(m) * POP_FROM)
 
 
 def test_the_pop_overshoots_then_settles_to_normal(m):
@@ -432,11 +412,11 @@ def test_the_pop_scales_every_layer_about_the_landing_point(m):
     m.stub.tick(0.09)
     x, y = destination(m)
     k = m.ns.OrbShapes.k
-    under, body, body2, spark = layers(m)
+    under, body, spark = layers(m)
     size = m.db.shapeLook.starlight.size * SIZE_SCALE * pop_scale(0.09)
     assert spark.width == pytest.approx(size * k.sparkle)
     assert under.width == pytest.approx(size * k.glow * k.underSize)
-    for tex in (under, body, body2, spark):
+    for tex in (under, body, spark):
         assert anchor_pos(m, tex) == pytest.approx((x, y))
 
 

@@ -3,7 +3,7 @@ local _, ns = ...
 
 -- The "Set Landing Point" orb (the Arrival tab's button): one idle Starlight orb parked where orbs would land right
 -- now, so the XP bar frame, shape and the landing offsets can be judged by eye. Own frame above the Settings window, no
--- flight, no pulse; drawn larger and brighter than a flying orb (a second additive body pass) and a little see-through,
+-- flight, no pulse; drawn larger than a flying orb and a little see-through,
 -- so it reads at a glance and the bar beneath it can still be judged. The sparkle spins like the options preview's. The
 -- landing point is re-read ten times a second, so dragging an offset slider, changing the target shape or picking
 -- another frame moves it live. Each time it appears it pops (small, past full size, then settles). It stays until the
@@ -21,7 +21,7 @@ local ALPHA_SCALE = 0.85 -- every layer's alpha is multiplied by this
 local POP_FROM, POP_PEAK = 0.2, 1.6
 local POP_UP_TIME, POP_SETTLE_TIME = 0.18, 0.22
 
-local frame, under, body, body2, spark
+local frame, under, body, spark
 local shown = false
 local spotShown = nil -- whether the textures are showing (nil: not drawn yet)
 local readElapsed, spin, spinStart = 0, 0, 0
@@ -60,7 +60,7 @@ local function setTexturesShown(on)
         return
     end
     spotShown = on
-    for _, tex in ipairs({ under, body, body2, spark }) do
+    for _, tex in ipairs({ under, body, spark }) do
         if on then
             tex:Show()
         else
@@ -78,7 +78,6 @@ local function place()
     local bodySize = landSize * k.glow * SIZE_SCALE * popScale
     put(under, landX, landY, bodySize * k.underSize, k.underAlpha * ALPHA_SCALE)
     put(body, landX, landY, bodySize, ALPHA_SCALE)
-    put(body2, landX, landY, bodySize, ALPHA_SCALE)
     put(spark, landX, landY, landSize * k.sparkle * SIZE_SCALE * popScale, k.sparkleAlpha * ALPHA_SCALE)
 end
 
@@ -112,11 +111,6 @@ local function read()
     if red ~= lastRed or green ~= lastGreen or blue ~= lastBlue then
         lastRed, lastGreen, lastBlue = red, green, blue
         ns.OrbShapes.host.starlightSetup(under, body, spark, red, green, blue)
-        -- the second body pass is set up exactly like the first (it sits right above it, below the sparkle)
-        body2:SetTexture(ns.Orbs.ORB_TEX)
-        body2:SetBlendMode("ADD")
-        body2:SetDrawLayer("ARTWORK", 0)
-        body2:SetVertexColor(red, green, blue)
     end
     landX, landY, landSize = x, y, orbSize()
     place()
@@ -162,10 +156,9 @@ local function build()
     f:SetAllPoints(UIParent)
     local underTex = f:CreateTexture(nil, "ARTWORK")
     local bodyTex = f:CreateTexture(nil, "ARTWORK")
-    local bodyTex2 = f:CreateTexture(nil, "ARTWORK") -- made after the body: drawn above it at the same sublevel
     local sparkTex = f:CreateTexture(nil, "ARTWORK")
-    frame, under, body, body2, spark = f, underTex, bodyTex, bodyTex2, sparkTex
-    Anchor.frame, Anchor.textures = f, { underTex, bodyTex, bodyTex2, sparkTex }
+    frame, under, body, spark = f, underTex, bodyTex, sparkTex
+    Anchor.frame, Anchor.textures = f, { underTex, bodyTex, sparkTex }
     spinStart = math.random() * TWO_PI
     lastRed, lastGreen, lastBlue, spotShown = nil, nil, nil, nil
 end
