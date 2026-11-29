@@ -448,9 +448,11 @@ local function signature(db, red, green, blue)
             end
         end
     end
+    local second = db.color2On and db.color2 or nil -- the optional second colour, its share and where it lands
     return table.concat({ db.orbShape, db.size, ns.OrbSize(db), n, tostring(db.blend), tostring(db.sparkle),
         tostring(db.pulse), tostring(db.crackleSpeed), db.restedTint and 1 or 0, db.previewCluster and 1 or 0, red,
-        green, blue, rested[1], rested[2], rested[3], table.concat(slots, ",") }, "|")
+        green, blue, rested[1], rested[2], rested[3], table.concat(slots, ","), second and 1 or 0,
+        second and second[1] or 0, second and second[2] or 0, second and second[3] or 0, db.colorBalance }, "|")
 end
 
 -- ---------------------------------------------------------------- the window
@@ -533,6 +535,18 @@ local function configure(db, red, green, blue)
     local pattern = ShapePreview.Layout(n, cluster, db)
     local rested = db.restedTint and ShapePreview.RestedSlots(n, cluster, pattern) or {}
     local restedColour = db.restedColor
+    -- the optional second colour: its share of the non-rested slots, spread evenly through them (like a burst's)
+    local normalCount = 0
+    for i = 1, n do
+        if not rested[i] then
+            normalCount = normalCount + 1
+        end
+    end
+    local _, secondCount = ns.OrbMath.ColourSplit(normalCount, db.colorBalance)
+    if not db.color2On then
+        secondCount = 0
+    end
+    local normalIndex = 0
     orbArea.n = n
     for i = 1, MAX_ORBS do
         local first = (i - 1) * 3
@@ -549,6 +563,12 @@ local function configure(db, red, green, blue)
         end
         if i <= n then
             local colour = rested[i] and restedColour or { red, green, blue }
+            if not rested[i] then
+                normalIndex = normalIndex + 1
+                if ns.OrbMath.IsSecondary(normalIndex, normalCount, secondCount) then
+                    colour = db.color2
+                end
+            end
             local st = { base = ns.OrbSize(db) } -- Retro's one cell size comes from base
             orbArea.st[i] = st
             setup(orbArea.tex[first + 1], orbArea.tex[first + 2], orbArea.tex[first + 3], st, colour[1], colour[2],

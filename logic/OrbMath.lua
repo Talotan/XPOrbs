@@ -46,6 +46,35 @@ function OrbMath.RestedSplit(n, amount, rested)
     return n - nPurple, nPurple
 end
 
+-- The optional second orb colour: how many of nNormal normal (non-rested) orbs take it. balance is the second
+-- colour's share in percent (clamped to 0..100; anything that is not a number counts as 50); the count is
+-- ceil(nNormal * balance / 100 - 0.5), so an exact half goes to the primary colour. Returns nPrimary, nSecondary
+-- (0, 0 for nNormal <= 0).
+function OrbMath.ColourSplit(nNormal, balance)
+    if type(nNormal) ~= "number" or nNormal ~= nNormal or nNormal <= 0 then
+        return 0, 0
+    end
+    if type(balance) ~= "number" or balance ~= balance then
+        balance = 50
+    end
+    balance = clamp(balance, 0, 100)
+    local nSecondary = clamp(math.ceil(nNormal * balance / 100 - 0.5), 0, nNormal)
+    return nNormal - nSecondary, nSecondary
+end
+
+-- Does the j-th (1-based) of nNormal normal orbs take the second colour, when nSecondary of them do? The second colour
+-- orbs are spread evenly along the sequence instead of grouped: floor(j * s / n) > floor((j - 1) * s / n), which is
+-- true for exactly nSecondary of 1..nNormal. false for anything degenerate.
+function OrbMath.IsSecondary(j, nNormal, nSecondary)
+    if type(j) ~= "number" or type(nNormal) ~= "number" or type(nSecondary) ~= "number" then
+        return false
+    end
+    if j ~= j or nNormal ~= nNormal or nSecondary ~= nSecondary or nNormal <= 0 or nSecondary <= 0 then
+        return false
+    end
+    return floor(j * nSecondary / nNormal) > floor((j - 1) * nSecondary / nNormal)
+end
+
 -- Where a burst's rested bonus comes from. Chat wins; else a fresh exhaustion-pool drop for this kill; else an estimate
 -- from the current pool; else nothing.
 -- Forever drains the pool by the FULL gain of a kill, not just the bonus (in-game log, 2026-11-15: exhDrop == delta on

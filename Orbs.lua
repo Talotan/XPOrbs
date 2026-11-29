@@ -881,9 +881,18 @@ local function setupPop(group, plate, orbCount, scale, restedCount, restedColour
             tex[i] = frame:CreateTexture(nil, "ARTWORK")
         end
     end
+    -- the optional second colour takes its share of the normal (non-rested) orbs, spread evenly through them
+    local normalCount = orbCount - restedCount
+    local _, secondCount = OrbMath.ColourSplit(normalCount, config.colorBalance)
+    if not config.color2On then
+        secondCount = 0
+    end
     for i = 1, orbCount do
         local rested = i <= restedCount
         local colour = rested and restedColour or bodyColour
+        if not rested and OrbMath.IsSecondary(i - restedCount, normalCount, secondCount) then
+            colour = config.color2
+        end
         local red, green, blue = colour[1], colour[2], colour[3]
         local slotBase = (i - 1) * 3
         local underTex, orbTex, sparkleTex = tex[slotBase + 1], tex[slotBase + 2], tex[slotBase + 3]
@@ -1544,6 +1553,14 @@ function Orbs:Burst(params)
             end
             local rested = i <= nPurple
             local colour = rested and config.restedColor or baseColour
+            if not rested and config.color2On then
+                -- the optional second colour: its share of the normal orbs, spread evenly through them
+                local normalCount = n - nPurple
+                local _, secondCount = OrbMath.ColourSplit(normalCount, config.colorBalance)
+                if OrbMath.IsSecondary(i - nPurple, normalCount, secondCount) then
+                    colour = config.color2
+                end
+            end
             local red, green, blue = colour[1], colour[2], colour[3]
             local orb = newRec()
             orb.shape = shape

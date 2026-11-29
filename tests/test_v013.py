@@ -271,9 +271,9 @@ def test_scroll_frame_exists_with_the_specified_anchors_and_content_height(m):
         -74,
     )  # under the tab strip
     assert pts[1][0] == "BOTTOMRIGHT" and (pts[1][3], pts[1][4]) == (-28, 44)
-    # CONTENT_H is the tallest tab (Arrival); the scroll child's own height is that tab's
+    # CONTENT_H is the tallest tab (Look); the scroll child's own height is that tab's
     assert o.child.width == 584 and o.child.height == o.tabHeights.General
-    assert o.CONTENT_H == max(o.tabHeights.values()) == o.tabHeights.Arrival
+    assert o.CONTENT_H == max(o.tabHeights.values()) == o.tabHeights.Look
 
 
 def test_scroll_template_falls_back(env):
@@ -306,7 +306,7 @@ def test_scroll_frame_without_any_template_still_scrolls(env):
         ("soundVoice", 36),
         ("soundVolume", 64),
         ("density", 102),
-        ("cap", 374),
+        ("cap", 404),  # (the second colour is off: the hidden share slider's row is closed up)
         ("size", 70),
         ("flightTime", 76),
         ("flightMode", 42),

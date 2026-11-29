@@ -101,7 +101,8 @@ SAVE_141 = {
 }  # fmt: skip
 
 # what 1.4.2+ added to the defaults after 1.4.1: filled in on load
-ADDED_AFTER_141 = {"orbStrata": "FULLSCREEN_DIALOG", "targetAnchor": "fill", "glowHeight": 0}
+ADDED_AFTER_141 = {"orbStrata": "FULLSCREEN_DIALOG", "targetAnchor": "fill", "glowHeight": 0,
+    "color2": {1: 1.0, 2: 0.72, 3: 0.2}, "color2On": False, "colorBalance": 50}
 
 ARIA = ("Aria", "Stormvale")
 BREN = ("Bren", "Oakfield")

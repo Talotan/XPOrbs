@@ -23,6 +23,7 @@ LOOK_ORDER = [
     "trailOpacity",
     "color",
     "restedTint",
+    "color2On",
     "cap",
 ]
 BOX_ROWS = ["size", "density", "opacity", "blend", "shapeExtra", "crackleSpeed"]
@@ -89,13 +90,15 @@ def test_row_order(m):
     assert ys[1:6] == [70, 102, 134, 166, 196]
     # the global rows are grouped: trail | colours | cap (flight speed/time live on the Flight tab)
     assert [
-        row_y(m, k) for k in ("trail", "trailOpacity", "color", "restedTint", "cap")
+        row_y(m, k)
+        for k in ("trail", "trailOpacity", "color", "restedTint", "color2On", "cap")
     ] == [
         240,
         268,
         308,
         338,
-        374,
+        368,
+        404,  # (the second colour is off: the hidden share slider's row is closed up)
     ]
     assert same(
         m, m.opt.rows.restedTint, m.opt.rows.restedColor
@@ -103,7 +106,7 @@ def test_row_order(m):
     assert (
         row_y(m, "crackleSpeed") == row_y(m, "shapeExtra") - 2
     )  # the 32 px slider row, centred on the 28 px slot
-    assert m.opt.tabHeights.Look == 422
+    assert m.opt.tabHeights.Look == 484  # with 32 px spare under Max orbs while the share slider is hidden
     for key in ("flightSpeed", "flightTime"):
         assert same(m, m.opt.rows[key].createdParent, m.opt.tabChildren.Flight), key
         assert not in_chain(m, m.opt.rows[key].createdParent, m.opt.tabChildren.Look), (
@@ -143,7 +146,7 @@ def test_box_geometry_and_indented_labels(m):
     assert [f.points[1][4] for f in labels["density"]] == [48]
     assert [f.points[1][4] for f in labels["cap"]] == [32]
     cap = m.opt.rows["cap"]
-    assert row_y(m, "cap") + 32 + 16 == m.opt.tabHeights.Look
+    assert row_y(m, "cap") + 32 + 32 + 16 == m.opt.tabHeights.Look  # (32: the hidden share slider's slot)
     # box rows' resets end 4 px inside the border (x 544), global rows keep 548
     for key in ("size", "density", "opacity", "blend", "shapeExtra", "crackleSpeed"):
         assert m.opt.resets[key].points[1][4] == 544, key

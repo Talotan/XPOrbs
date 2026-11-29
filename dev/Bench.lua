@@ -201,7 +201,7 @@ end
 -- zoomPoints, minimap, setupDismissed, debug) are never touched (the last five are account-wide anyway).
 local PRESET_KEYS = {
     "orbShape", "size", "density", "opacity", "blend", "pulse", "sparkle", "crackleSpeed", "cap",
-    "trail", "trailOpacity", "color", "classColor", "restedTint", "restedColor",
+    "trail", "trailOpacity", "color", "classColor", "restedTint", "restedColor", "color2", "color2On", "colorBalance",
     "flightPath", "flightMode", "flightTime", "flightSpeed",
     "style", "popMode", "unknownOrigin", "zoomSpread",
     "glow", "glowIntensity", "glowHeight",

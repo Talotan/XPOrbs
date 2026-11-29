@@ -26,6 +26,8 @@ local ORB_SHAPE_DESC = {
     crackle = "A bright core with lightning crackling round its edge.",
 }
 local PULSE_TIP = "Bubble orbs gently swell and shrink."
+local SECOND_TIP = "Mixes a second colour in with your orb colour. Rested orbs keep the rested colour. "
+    .. "Class colour only replaces the main orb colour."
 local CAP_TIP = "Lowering the cap can improve performance on less powerful computers."
 
 -- The orb shape's own reset: back to the default shape (which swaps the look settings, like picking it does).
@@ -327,8 +329,55 @@ local function buildLook(y)
         enable(restedSwatch, on)
         restedSwatch:SetAlpha(on and 1 or SWATCH_OFF_ALPHA)
     end
-    y = y + 28 + GROUP_GAP
+
+    -- Second orb colour: the same layout as the rested row (tickbox, then the swatch under the Class colour tickbox,
+    -- dimmed while off, one reset for both). Under it, while it is on, the share slider.
+    y = y + 30
+    local secondRow = newRow(y, 28)
+    Options.rows.color2On, Options.rows.color2 = secondRow, secondRow
+    label(secondRow, "Second orb colour", LABEL_X)
+    local secondCheck = newCheck(secondRow, CTRL_X - 3)
+    secondCheck:SetScript("OnClick", function(self)
+        settings().color2On = self:GetChecked() and true or false
+        changed()
+    end)
+    secondCheck:SetScript("OnEnter", function(self)
+        showTip(self, SECOND_TIP)
+    end)
+    secondCheck:SetScript("OnLeave", hideTip)
+    refreshers[#refreshers + 1] = function()
+        secondCheck:SetChecked(settings().color2On and true or false)
+    end
+    Options.controls.color2On = secondCheck
+    local secondSwatch = swatch(secondRow, "color2", 298)
+    addReset(secondRow, "color2On", { "color2On", "color2" }, function()
+        return onOff(ns.defaults.color2On) .. ", " .. hex(ns.defaults.color2)
+    end)
+    postRefresh[#postRefresh + 1] = function()
+        local on = settings().color2On and true or false
+        enable(secondSwatch, on)
+        secondSwatch:SetAlpha(on and 1 or SWATCH_OFF_ALPHA)
+    end
+    y = y + 28
+    slider(y, "colorBalance", "Second colour share", "%d%%", "%", nil, { labelX = LABEL_X + 16 })
+    y = y + 32 + GROUP_GAP
     slider(y, "cap", "Max orbs per burst", "%d", "", nil, { tip = CAP_TIP })
+    -- the share slider is hidden while the second colour is off: the Max orbs row moves up into its place, so there
+    -- is no hole in the middle of the tab (the tab keeps its height; the spare 32 px are blank at the bottom)
+    local child, capRow, capY = kit.child, Options.rows.cap, y
+    capRow.xoY = capY - 32 -- it starts closed up (the default is off); the refresh below moves it
+    capRow:ClearAllPoints()
+    capRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -(capY - 32))
+    postRefresh[#postRefresh + 1] = function()
+        local on = settings().color2On and true or false
+        showIf(Options.rows.colorBalance, on)
+        local wantY = on and capY or capY - 32
+        if capRow.xoY ~= wantY then
+            capRow.xoY = wantY
+            capRow:ClearAllPoints()
+            capRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -wantY)
+        end
+    end
     return y + 32
 end
 

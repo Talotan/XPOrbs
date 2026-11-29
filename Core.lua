@@ -23,6 +23,11 @@ ns.defaults = {
     classColor = false, -- true: normal (non-rested) orbs use the player's class colour instead of `color`
     restedTint = true,
     restedColor = { 0.15, 0.38, 1.00 },
+    -- the optional second orb colour: with color2On the normal (non-rested) orbs are split between `color` and
+    -- `color2`, colorBalance percent of them (rounded, ties to the first colour) taking color2
+    color2 = { 1.00, 0.72, 0.20 },
+    color2On = false,
+    colorBalance = 50,
     trail = true,
     trailOpacity = 100, -- % of the normal trail alpha, every shape (0 draws no trail); dimmed in the UI with trail off
     questBursts = true, -- bursts for quest and other non-kill XP
@@ -109,6 +114,7 @@ ns.ranges = {
     glowOffsetX = { -200, 200, 1 },
     glowOffsetY = { -200, 200, 1 },
     glowIntensity = { 25, 200, 5 },
+    colorBalance = { 0, 100, 5 },
     glowHeight = { 0, 64, 2 },
     soundVolume = { 100, 250, 25 }, -- one folder of chime files per step: media/chime/<volume>/
 }
@@ -418,13 +424,13 @@ end
 
 local BOOLEANS = {
     "enabled", "classColor", "restedTint", "trail", "questBursts", "exploreBursts", "showAtMax", "glow",
-    "sound", "zoomAnchor", "zoomSpread", "previewCluster",
+    "sound", "zoomAnchor", "zoomSpread", "previewCluster", "color2On",
 }
 local ACCOUNT_BOOLEANS = { "debug", "setupDismissed" }
 local ZOOM_RANGES = { zoomA = { -100, 300 }, zoomB = { 0, 3000 }, zoomMin = { 0.5, 10 } }
 ns.ZOOM_POINTS_MAX = ZOOM_POINTS_MAX
 ns.zoomRanges = ZOOM_RANGES -- { min, max } per key; Calib.lua clamps fitted values with these
-local COLOURS = { "color", "restedColor" }
+local COLOURS = { "color", "restedColor", "color2" }
 
 local function copyColour(colour)
     return { colour[1], colour[2], colour[3] }
@@ -511,7 +517,7 @@ local function sanitize(db)
         end
     end
     -- the hue and saturation the colour picker last had per colour key (so black keeps its hue): { h, s } in 0..1 for
-    -- the two colour keys; anything else is dropped. No default: it only exists once the player has used the picker.
+    -- the colour keys; anything else is dropped. No default: it only exists once the player has used the picker.
     if db.colorHS ~= nil then
         local hs, cleanHS = db.colorHS, {}
         if type(hs) == "table" then
