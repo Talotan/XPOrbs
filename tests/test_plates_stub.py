@@ -379,3 +379,27 @@ def test_debug_off_logs_nothing(env):
     g.chat()
     g.tick(1.0)
     assert not g.account.log
+
+
+def test_a_zero_xp_max_does_not_prime_the_cache(env):
+    """Before player data is in the client returns 0 / 0; priming that made the first real update look like a
+    level-up and burst the whole current XP."""
+    g = Game(
+        env,
+        pre=lambda stub: env.lua.execute(
+            "UnitXP = function() return 0 end; UnitXPMax = function() return 0 end"
+        ),
+    )
+    set_xp = env.lua.eval(
+        "function(xp, max) UnitXP = function() return xp end; UnitXPMax = function() return max end end"
+    )
+    set_xp(300, 1000)  # the real values arrive
+    env.ns.fire("PLAYER_XP_UPDATE", "player")
+    g.tick(2.0)
+    assert g.bursts() == [] and g.has_log("no cache yet; cache primed")
+    g.chat()  # a real kill: 50 XP
+    set_xp(350, 1000)
+    env.ns.fire("PLAYER_XP_UPDATE", "player")
+    g.tick(0.6)
+    (b,) = g.bursts()
+    assert b["kind"] == "kill" and b["n"] == 14

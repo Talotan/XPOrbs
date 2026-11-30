@@ -53,6 +53,11 @@ local function refreshXP()
     local okMax, xpMax = pcall(UnitXPMax, "player")
     local gotXP = okXP and num(xp) ~= nil
     local gotMax = okMax and num(xpMax) ~= nil
+    -- a zero max is the client before player data is in: priming it would make the first real update look like a
+    -- level-up (a phantom burst of the whole current XP)
+    if gotMax and xpMax <= 0 then
+        return false
+    end
     if gotXP then
         xpCache.xp = xp
     end
@@ -68,6 +73,9 @@ local function readExh()
     local ok, v = pcall(GetXPExhaustion)
     if not ok then
         return nil, nil
+    end
+    if not readable(v) then
+        return nil, nil -- secret: unknown, and never compared
     end
     if v == nil then
         return nil, 0
@@ -177,6 +185,34 @@ local function targetIsDead()
     return ok and readable(dead) and dead == true
 end
 
+-- A plateless kill borrows the target's plate only for a death seen fresh, never for a corpse kept targeted (or picked
+-- already dead). targetSeenAlive: the current target was seen alive since it was picked. targetDiedAt: GetTime() when
+-- it was first seen dead after that (nil: not seen dead yet). The death is timed, not the last sign of life, so a mob
+-- targeted at full health for a while and then one-shot still counts as fresh.
+local FRESH_DEATH = 2.0
+local targetSeenAlive, targetDiedAt = false, nil
+
+local function targetIsAlive()
+    local okExists, exists = pcall(UnitExists, "target")
+    if not (okExists and readable(exists) and exists) then
+        return false
+    end
+    local okDead, dead = pcall(UnitIsDead, "target")
+    return okDead and readable(dead) and dead == false
+end
+
+-- Call only while the target is dead. The first sighting of the death (no health event caught it) starts its clock now.
+local function targetDiedRecently()
+    if not targetSeenAlive then
+        return false
+    end
+    local now = GetTime()
+    if targetDiedAt == nil then
+        targetDiedAt = now
+    end
+    return now - targetDiedAt <= FRESH_DEATH
+end
+
 local MAXLEVEL_ORBS = 6 -- orbs in the burst an engaged kill sends to the portrait at max level
 
 -- A burst is { tier, kind, guid, plate, entry, amount, rested } from the matcher, or (max level) a fixed orb count
@@ -217,7 +253,7 @@ local function emitBurst(burst)
             if not plateReused(burst.plate, burst.entry) then
                 plate = burst.plate
             end
-        elseif targetIsDead() then
+        elseif targetIsDead() and targetDiedRecently() then
             plate = ns.Target:TargetPlate()
         end
     end
@@ -419,6 +455,8 @@ end
 -- Engaged-set feeders (max level only: they return at once while the option is off). Every read is guarded and no GUID
 -- is ever logged.
 function handlers.PLAYER_TARGET_CHANGED()
+    -- a corpse (or nothing) that is targeted now was not seen dying
+    targetSeenAlive, targetDiedAt = targetIsAlive(), nil
     if not (ns.db and ns.db.showAtMax) then
         return
     end
@@ -432,6 +470,18 @@ function handlers.PLAYER_TARGET_CHANGED()
     end
 end
 
+-- Registered for "target" only (RegisterUnitEvent): times the target's death the moment its health shows it.
+function handlers.UNIT_HEALTH(unit)
+    if not (readable(unit) and unit == "target") then
+        return
+    end
+    if targetIsAlive() then
+        targetSeenAlive, targetDiedAt = true, nil -- alive (again)
+    elseif targetSeenAlive and targetDiedAt == nil and targetIsDead() then
+        targetDiedAt = GetTime()
+    end
+end
+
 function handlers.UNIT_THREAT_LIST_UPDATE(unit)
     if not (ns.db and ns.db.showAtMax) then
         return
@@ -440,7 +490,7 @@ function handlers.UNIT_THREAT_LIST_UPDATE(unit)
         return
     end
     local okThreat, threat = pcall(UnitThreatSituation, "player", unit)
-    if not (okThreat and threat ~= nil and readable(threat)) then
+    if not (okThreat and readable(threat) and threat ~= nil) then -- the secret check comes before any comparison
         return -- not on the threat list, or a secret value: skip
     end
     local okGuid, guid = pcall(UnitGUID, unit)
@@ -491,6 +541,12 @@ function handlers.PLAYER_XP_UPDATE(unit)
     if not (okXP and okMax and num(xp) and num(xpMax)) then
         xpStale = true -- whatever XP arrives meanwhile is unknown: the next readable update re-primes the cache
         ns:Log("XPUPDATE xpReadable=false")
+        return
+    end
+    if xpMax <= 0 then
+        -- the client has no player data yet: never prime from it. An existing cache can't be trusted across it either
+        xpStale = xpCache.xp ~= nil and xpCache.max ~= nil
+        ns:Log("XPUPDATE xp max not in yet; cache not primed")
         return
     end
     if xpCache.xp == nil or xpCache.max == nil then
@@ -589,6 +645,7 @@ frame:RegisterEvent("PLAYER_TARGET_CHANGED")
 Kills.threatRegistered = pcall(frame.RegisterEvent, frame, "UNIT_THREAT_LIST_UPDATE") and true or false
 unitDiedRegistered = pcall(frame.RegisterEvent, frame, "UNIT_DIED") and true or false
 Kills.unitDiedRegistered = unitDiedRegistered
+Kills.targetHealthRegistered = pcall(frame.RegisterUnitEvent, frame, "UNIT_HEALTH", "target") and true or false
 Kills.exhaustionRegistered = pcall(frame.RegisterEvent, frame, "UPDATE_EXHAUSTION") and true or false
 frame:SetScript("OnEvent", function(_, event, ...)
     local fn = handlers[event]

@@ -345,6 +345,40 @@ def test_secret_threat_value_does_not_mark(env):
     assert g.bursts() == [] and not g.has_log("error")
 
 
+def spy_secret_checks(g):
+    """Records what issecretvalue is asked about ("nil" or the type name), in call order."""
+    seen = g.env.lua.table()
+    g.env.lua.eval(
+        """function(seen)
+            local orig = issecretvalue
+            issecretvalue = function(v)
+                seen[#seen + 1] = v == nil and "nil" or type(v)
+                return orig(v)
+            end
+        end"""
+    )(seen)
+    return lambda: [str(seen[i]) for i in range(1, len(seen) + 1)]
+
+
+def test_threat_value_is_checked_for_secrecy_before_it_is_compared(env):
+    g = arena(env)
+    g.plate("nameplate1", guid="G1", name="Boar", cx=300, cy=200)
+    g.stub.units["nameplate1"]["threat"] = None  # not on the list: the API returns nil
+    asked = spy_secret_checks(g)
+    g.ns.fire("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    assert asked() == ["string", "nil"]  # the unit token, then the threat value itself
+    assert engaged_count(g) == 0
+
+
+def test_exhaustion_value_is_checked_for_secrecy_before_it_is_compared(env):
+    g = arena(env)
+    g.stub.exh = None
+    asked = spy_secret_checks(g)
+    g.ns.fire("UPDATE_EXHAUSTION")
+    assert asked()[:1] == ["nil"]
+    assert not g.has_log("Kills error")
+
+
 def test_threat_updates_for_non_nameplate_units_are_ignored(env):
     g = arena(env)
     g.plate("nameplate1", guid="G1", name="Boar", cx=300, cy=200)

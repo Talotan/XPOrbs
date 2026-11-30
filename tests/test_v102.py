@@ -19,7 +19,9 @@ def load_db(env, db):
     env.G.XPOrbsDB = env.lua.table_from(db, recursive=True)
     env.load_addon()
     env.ns.fire("ADDON_LOADED", "XPOrbs")
-    return env.ns.db  # schema 8: the active profile (the account keys are at env.G.XPOrbsDB)
+    return (
+        env.ns.db
+    )  # schema 8: the active profile (the account keys are at env.G.XPOrbsDB)
 
 
 def rgb(c):
@@ -206,7 +208,9 @@ def test_driver_error_releases_crossfade_frames(env):
     assert free == created and alive == 0 and xf == 0 and g.orbs.Info(g.orbs)[1] == 0
 
 
-@pytest.mark.parametrize("style, fn", [("popstream", "PopControl"), ("crossfade", "RingAngle")])
+@pytest.mark.parametrize(
+    "style, fn", [("popstream", "PopControl"), ("crossfade", "RingAngle")]
+)
 def test_burst_error_after_a_pop_started_releases_the_frame(env, style, fn):
     g = make(env)
     g.db.style = style
@@ -526,11 +530,87 @@ def test_dead_target_plate_is_the_fallback(env):
     g = Game(env)
     plate = g.plate("nameplate1", guid="G1", name="Boar", cx=300, cy=200, isTarget=True)
     g.stub.plates["target"] = plate
-    g.stub.units["target"] = env.lua.table_from({"dead": True})
+    g.stub.units["target"] = env.lua.table_from({"dead": False})
+    env.ns.fire("PLAYER_TARGET_CHANGED")  # seen alive...
+    g.stub.units["target"]["dead"] = True  # ...then it dies
     g.chat()
     g.tick(0.6)
     (b,) = g.bursts()
     assert ident(env, b["plate"], plate)
+
+
+def fresh_death_game(env, dead_at_pick=False):
+    """A plateless kill's fallback: the current target's plate. The target is picked (alive unless dead_at_pick)."""
+    g = Game(env)
+    plate = g.plate("nameplate1", guid="G1", name="Boar", cx=300, cy=200, isTarget=True)
+    g.stub.plates["target"] = plate
+    g.stub.units["target"] = env.lua.table_from({"dead": dead_at_pick})
+    env.ns.fire("PLAYER_TARGET_CHANGED")
+    return g, plate
+
+
+def kill_after(g, seconds):
+    """The target dies now; its kill chat (no death entry, so no plate of its own) lands `seconds` later."""
+    g.stub.units["target"]["dead"] = True
+    g.ns.fire("UNIT_HEALTH", "target")
+    g.tick(seconds - 0.6)
+    g.chat()
+    g.tick(0.6)
+    (b,) = g.bursts()
+    return b
+
+
+def test_target_plate_fallback_serves_a_fresh_death(env):
+    g, plate = fresh_death_game(env)
+    assert ident(env, kill_after(g, 1.0)["plate"], plate)
+
+
+def test_target_plate_fallback_ignores_an_old_death(env):
+    g, _ = fresh_death_game(env)
+    assert kill_after(g, 5.0)["plate"] is None
+
+
+def test_target_plate_fallback_ignores_a_corpse_that_was_picked_dead(env):
+    g, _ = fresh_death_game(env, dead_at_pick=True)
+    g.ns.fire("UNIT_HEALTH", "target")  # a dead target's health event proves nothing
+    assert kill_after(g, 1.0)["plate"] is None
+
+
+def test_target_plate_fallback_forgets_a_target_that_is_dropped(env):
+    g, _ = fresh_death_game(env)
+    g.stub.units["target"]["exists"] = False
+    env.ns.fire("PLAYER_TARGET_CHANGED")
+    g.stub.units["target"]["exists"] = (
+        True  # a corpse is picked later without a fresh alive reading
+    )
+    assert kill_after(g, 1.0)["plate"] is None
+
+
+def test_target_health_events_keep_the_alive_time_fresh(env):
+    g, plate = fresh_death_game(env)
+    g.tick(4.0)
+    g.ns.fire("UNIT_HEALTH", "target")  # still alive and fighting at t=4
+    assert ident(env, kill_after(g, 1.0)["plate"], plate)
+
+
+def test_a_target_one_shot_after_a_long_wait_is_a_fresh_death(env):
+    g, plate = fresh_death_game(env)
+    g.tick(10.0)  # targeted at full health for 10 s: no health events at all
+    assert ident(env, kill_after(g, 1.0)["plate"], plate)
+
+
+def test_a_death_no_health_event_caught_is_timed_from_its_first_sighting(env):
+    g, plate = fresh_death_game(env)
+    g.stub.units["target"]["dead"] = True  # dies with no UNIT_HEALTH
+    g.chat()
+    g.tick(0.6)
+    (b,) = g.bursts()
+    assert ident(env, b["plate"], plate)  # first sighting: fresh
+    g.tick(5.0)
+    g.chat()  # a second plateless kill while the same corpse stays targeted
+    g.tick(0.6)
+    second = g.bursts()[-1]
+    assert second["plate"] is None
 
 
 # ---------------------------------------------------------------- 10. secret XP at the destination

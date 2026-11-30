@@ -42,6 +42,9 @@ frameMethods.__index = frameMethods
 function frameMethods:RegisterEvent(event)
     self.events[event] = true
 end
+function frameMethods:RegisterUnitEvent(event)
+    return self:RegisterEvent(event) -- the unit filter is not emulated: tests fire the event with the unit token
+end
 function frameMethods:UnregisterEvent(event)
     self.events[event] = nil
 end

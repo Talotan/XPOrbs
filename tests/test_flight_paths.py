@@ -367,6 +367,44 @@ def test_driver_allocates_nothing_per_frame(env, path):
     assert grown < 4.0, grown
 
 
+@pytest.mark.parametrize("path", KINDS)
+def test_driver_allocates_nothing_per_frame_in_portrait_mode(env, path):
+    g = make(env, fixed_random=False, trail=True)
+    g.db.flightTime = 1.5
+    g.db.flightPath = path
+    g.db.targetFrame = None
+    g.ns.debugForceMax = True  # max level, no picked frame: orbs fly to the portrait
+    g.stub.setPlayerPortrait(500, 300)
+    assert g.ns.Target.PortraitMode(g.ns.Target) is True
+    burst(g, n=20, x=400, y=300, kind="kill", style="stream")
+    burst(g, n=20, x=600, y=300, kind="kill", style="streampop")
+    g.tick(0.016, 3)
+    grown = g.env.lua.eval(
+        """function(driver, frames, dt)
+            local fm = getmetatable(UIParent).__index
+            local noop = function() end
+            for _, n in ipairs({ "SetPoint", "ClearAllPoints", "SetSize", "SetRotation", "SetVertexColor", "SetTexture",
+                "SetBlendMode", "SetDrawLayer" }) do
+                fm[n] = noop
+            end
+            local fn = driver.scripts.OnUpdate
+            fn(driver, dt)
+            collectgarbage("collect")
+            collectgarbage("stop")
+            local c0 = collectgarbage("count")
+            for _ = 1, frames do
+                fn(driver, dt)
+            end
+            local c1 = collectgarbage("count")
+            collectgarbage("restart")
+            return c1 - c0
+        end"""
+    )(g.orbs.driver, 300, 0.002)
+    assert g.orbs.Info(g.orbs)[1] > 0
+    assert g.ns.Target.lastName == "PlayerPortrait"
+    assert grown < 4.0, grown
+
+
 @pytest.mark.parametrize("hold", [0.1, 0.5])  # copy A blooming / copy B flying
 def test_screen_anchored_crossfade_allocates_nothing_per_frame(env, hold):
     g = make(env, fixed_random=False, trail=True)

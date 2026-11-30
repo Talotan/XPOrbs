@@ -426,7 +426,9 @@ def test_tier4_uses_target_plate(env):
     g.fake_orbs_on()
     plate = g.plate(guid="G1", cx=1, cy=1)
     g.stub.plates["target"] = plate
-    g.stub.units["target"] = g.env.lua.table_from({"dead": True})  # v1.0.2: only a dead target's plate is used
+    g.stub.units["target"] = g.env.lua.table_from({"dead": False})
+    g.ns.fire("PLAYER_TARGET_CHANGED")  # seen alive...
+    g.stub.units["target"]["dead"] = True  # ...then it dies: only a freshly dead target's plate is used
     g.chat()
     g.tick(0.6)
     (b,) = g.bursts()

@@ -348,12 +348,15 @@ local PORTRAIT_NAME = "PlayerPortrait" -- Target.lastName when the player portra
 
 -- The player portrait frame to aim at: PlayerFrame.PlayerFrameContainer.PlayerPortrait (pcall'd walk), else the
 -- PlayerPortrait global, else PlayerFrame itself. Returns the candidates in that order (some may be nil).
+-- File-level so the per-frame pcall allocates no closure.
+local function readPlayerPortrait()
+    local pf = _G.PlayerFrame
+    local container = type(pf) == "table" and pf.PlayerFrameContainer or nil
+    return type(container) == "table" and container.PlayerPortrait or nil
+end
+
 local function playerPortraitCandidates()
-    local ok, port = pcall(function()
-        local pf = _G.PlayerFrame
-        local container = type(pf) == "table" and pf.PlayerFrameContainer or nil
-        return type(container) == "table" and container.PlayerPortrait or nil
-    end)
+    local ok, port = pcall(readPlayerPortrait)
     return ok and port or nil, _G.PlayerPortrait, _G.PlayerFrame
 end
 
