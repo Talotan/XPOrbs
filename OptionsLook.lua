@@ -314,7 +314,7 @@ local function buildLook(y)
         changed()
     end)
     secondCheck:SetScript("OnEnter", function(self)
-        showTip(self, SECOND_TIP)
+        showTip2(self, "Secondary Colour", SECOND_TIP) -- wrapped: the text is too long for one line
     end)
     secondCheck:SetScript("OnLeave", hideTip)
     refreshers[#refreshers + 1] = function()

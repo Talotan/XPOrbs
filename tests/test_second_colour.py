@@ -481,7 +481,9 @@ def test_the_swatch_edits_the_second_colour(look):
 def test_the_tickbox_tooltip(look):
     m = look
     m.stub.hover(ctl(m, "color2On"))
-    assert str(m.stub.tooltip.text) == (
+    # a title and a wrapped body (showTip2), so the long text does not run off as one line
+    assert str(m.stub.tooltip.text) == "Secondary Colour"
+    assert str(m.stub.tooltip.lines[1]) == (
         "Mixes the secondary colour in with your primary colour. Rested orbs keep the rested orb colour. "
         "Class colour only replaces the primary colour."
     )
