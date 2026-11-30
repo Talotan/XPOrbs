@@ -19,8 +19,9 @@ This file covers the current feature release and its patches. For older versions
   the same in every profile.
 - **Secondary Colour** in the Look tab mixes a second colour in with your primary one, and **Secondary share** sets
   how many orbs use it. Off by default.
-- **Landing point** in the Arrival tab: aim the orbs at a corner, an edge or the centre of the XP bar frame, or leave
-  it on Auto. **Set Landing Point** shows an orb where they will land, and **Test Glow** flashes the glow there.
+- **Landing point** in the Arrival tab: aim the orbs at a corner, an edge or the centre of the XP bar frame (standard
+  anchoring), or leave it on Auto. **Set Landing Point** shows an orb where they will land, and **Test Glow**
+  flashes the glow there.
 - **Glow height** in the Arrival tab. Auto follows the bar's height.
 - **Orb layer** in the Arrival tab draws the orbs above or below other windows.
 - `/xporbs status` (or **Copy status** in the General tab) opens a window you can copy into a bug report.

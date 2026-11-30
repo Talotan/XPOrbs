@@ -2,15 +2,15 @@
 
 Every frame the game draws has a time budget. At 60 frames per second (fps) the game has 16.7 ms (milliseconds) to draw each frame. "ms per frame" below is how much of that budget XP Orbs itself uses on the CPU, so 0.5 ms per frame is about 3% of a 60 fps frame. Lower is better.
 
-**Version 1.4.2**, measured on Ryzen 7 9800X3D, RTX 4070, 1440p, game build 1.60.1 (71139). Typical play and AoE farming each cost under 1 fps at 60 fps (0.03 and 0.14 ms per frame). The maximum-settings stress test (a worst case nobody plays in) costs about 5.3 fps at 60 fps (1.61 ms per frame).
+**Version 1.5.0**, measured on Ryzen 7 9800X3D, RTX 4070, 1440p, game build 1.60.1 (71139). Typical play and AoE farming each cost under 1 fps at 60 fps (0.03 and 0.15 ms per frame). The maximum-settings stress test (a worst case nobody plays in) costs about 5.4 fps at 60 fps (1.66 ms per frame).
 
-### Version 1.4.2 at a glance
+### Version 1.5.0 at a glance
 
 | Scenario | Average cost per frame | Worst 1% of frames | fps cost at 60 fps | fps cost at 144 fps | Verdict (at 60 fps) |
 |---|---|---|---|---|---|
-| Typical play | 0.03 ms | 0.22 ms | 0.1 fps | 0.5 fps | Negligible |
-| AoE farming | 0.14 ms | 0.45 ms | 0.5 fps | 2.9 fps | Negligible |
-| Maximum settings stress test | 1.61 ms | 2.58 ms | 5.3 fps | 27.1 fps | Moderate |
+| Typical play | 0.03 ms | 0.23 ms | 0.1 fps | 0.6 fps | Negligible |
+| AoE farming | 0.15 ms | 0.49 ms | 0.5 fps | 3.1 fps | Negligible |
+| Maximum settings stress test | 1.66 ms | 2.68 ms | 5.4 fps | 27.8 fps | Moderate |
 
 *Average cost* is what XP Orbs adds to a typical frame. *Worst 1%* is the cost of the slowest one frame in a hundred, which is what you'd feel as a hitch. *fps cost* converts the average into frames per second lost at 60 and 144 fps.
 
@@ -18,9 +18,18 @@ Every frame the game draws has a time budget. At 60 frames per second (fps) the 
 
 ## How it changes between releases
 
-Trends between releases appear here from the second measured release onward.
+![Cost per frame across releases: Typical play](img/trend-typical.png)
 
-## Inside one run (version 1.4.2)
+![Cost per frame across releases: AoE farming](img/trend-aoe.png)
+
+![Cost per frame across releases: Maximum settings stress test](img/trend-max.png)
+
+| Version | Typical play | AoE farming | Maximum settings stress test |
+|---|---|---|---|
+| 1.5.0 | 0.03 ms (+8%) | 0.15 ms (+7%) | 1.66 ms (+3%) |
+| 1.4.2 | 0.03 ms | 0.14 ms | 1.61 ms |
+
+## Inside one run (version 1.5.0)
 
 XP Orbs' cost per frame (coloured line) over the length of a test run, against how many orbs are on screen (grey area). The cost shown is after subtracting the idle baseline, the same way as in the table above. Each point averages half a second, so single-frame spikes (the Worst 1% column) are smoothed out.
 
@@ -52,7 +61,7 @@ Each test is repeated 3 times and the median of the repeats is shown.
 
 - Rig: Ryzen 7 9800X3D, RTX 4070, 1440p
 - Game build: 1.60.1 (71139)
-- Measured: 2026-11-26
+- Measured: 2026-11-30
 
 **Things to keep in mind**
 
