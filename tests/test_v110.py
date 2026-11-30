@@ -971,10 +971,20 @@ def test_docs_mention_the_new_features():
         "portrait",
     ):
         assert needle in readme, needle
+    # CHANGELOG.md holds only the current 1.x release and its patches (fresh file per feature release): its newest
+    # entry is the .toc version, dated, and it points to the release history for older versions.
     log = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## 1.1.0 (" in log and "## 1.0.2 (unreleased)" not in log
-    assert "chime" in log.lower() and "portrait" in log
-    assert "coin" in log and "glass" in log
+    toc = (ROOT / "XPOrbs.toc").read_text(encoding="utf-8")
+    version = re.search(r"^## Version: (\S+)", toc, re.MULTILINE).group(1)
+    newest = re.search(
+        r"^## (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)", log, re.MULTILINE
+    )
+    assert newest and newest.group(1) == version
+    assert "(unreleased)" not in log
+    assert (
+        "github.com/Talotan/XPOrbs/releases" in log
+        and "curseforge.com/wow/addons/xp-orbs" in log
+    )
 
 
 def test_no_local_paths_in_new_files():
@@ -1102,7 +1112,12 @@ def test_dropdown_is_built_from_the_modern_template(env):
         and dd.xpHost.template == "XPOrbsDropdownWithSteppersTemplate"
     )
     assert m.lua.eval("rawequal")(m.opt.controls["soundVoice"], dd)
-    assert entries(dd) == [("Glass", True), ("Coin", False), ("Swish", False), ("Pixel", False)]
+    assert entries(dd) == [
+        ("Glass", True),
+        ("Coin", False),
+        ("Swish", False),
+        ("Pixel", False),
+    ]
 
 
 def test_dropdown_row_sits_under_the_chime_checkbox_inside_the_panel(env):
@@ -1111,9 +1126,15 @@ def test_dropdown_row_sits_under_the_chime_checkbox_inside_the_panel(env):
     assert row.points[1][5] == chk.points[1][5] - 28 and row.height == 28
     dd = m.opt.soundDropdown
     host = dd.xpHost
-    assert host.points[1][4] == 260 - 8 and dd.width == 150 and host.width == 150 + 2 * 28
-    assert host.points[1][4] + host.width < 548  # clear of the reset button column, arrows included
-    assert "Sound" in {str(t.xpName) for t in m.opt.tabs.values()}  # the section is a tab now
+    assert (
+        host.points[1][4] == 260 - 8 and dd.width == 150 and host.width == 150 + 2 * 28
+    )
+    assert (
+        host.points[1][4] + host.width < 548
+    )  # clear of the reset button column, arrows included
+    assert "Sound" in {
+        str(t.xpName) for t in m.opt.tabs.values()
+    }  # the section is a tab now
 
 
 def test_picking_from_the_dropdown_sets_the_voice_and_previews_one_note(env):
@@ -1127,7 +1148,12 @@ def test_picking_from_the_dropdown_sets_the_voice_and_previews_one_note(env):
     assert len(m.stub.sounds) == n0 + 1
     path, ch = str(m.stub.sounds[n0 + 1][1]), str(m.stub.sounds[n0 + 1][2])
     assert CHIME_PATH.fullmatch(path).group(1) == "glass" and ch == "SFX"
-    assert entries(dd) == [("Glass", True), ("Coin", False), ("Swish", False), ("Pixel", False)]
+    assert entries(dd) == [
+        ("Glass", True),
+        ("Coin", False),
+        ("Swish", False),
+        ("Pixel", False),
+    ]
     assert m.stub.pickMenu(dd, "Coin") is True
     assert m.db.soundVoice == "coin" and len(m.stub.sounds) == n0 + 2
     assert m.stub.pickMenu(dd, "Swish") is True and m.db.soundVoice == "swish"
@@ -1155,9 +1181,19 @@ def test_dropdown_refreshes_from_the_db_and_follows_the_slash_command(env):
     dd = m.opt.soundDropdown
     m.db.soundVoice = "coin"
     show(m)
-    assert entries(dd) == [("Glass", False), ("Coin", True), ("Swish", False), ("Pixel", False)]
+    assert entries(dd) == [
+        ("Glass", False),
+        ("Coin", True),
+        ("Swish", False),
+        ("Pixel", False),
+    ]
     m.slash("sound glass")
-    assert entries(dd) == [("Glass", True), ("Coin", False), ("Swish", False), ("Pixel", False)]
+    assert entries(dd) == [
+        ("Glass", True),
+        ("Coin", False),
+        ("Swish", False),
+        ("Pixel", False),
+    ]
 
 
 def test_dropdown_reset_button_restores_glass(env):
@@ -1295,7 +1331,9 @@ def test_every_voice_has_six_notes_at_every_level_and_the_files_exist():
     for voice in ALL_VOICES:
         for level in range(100, 251, 25):
             for note in range(1, 7):
-                assert (ROOT / "media" / "chime" / str(level) / f"{voice}{note}.ogg").is_file()
+                assert (
+                    ROOT / "media" / "chime" / str(level) / f"{voice}{note}.ogg"
+                ).is_file()
 
 
 @pytest.mark.parametrize("voice", ALL_VOICES)
@@ -1303,7 +1341,22 @@ def test_sanitize_accepts_every_voice(env, voice):
     assert junk_db(env, soundVoice=voice).soundVoice == voice
 
 
-@pytest.mark.parametrize("bad", ["Ding", "bell", "", 7, False, "coin2", "Glass", "glassa", "glassb", "brush", "ding"])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "Ding",
+        "bell",
+        "",
+        7,
+        False,
+        "coin2",
+        "Glass",
+        "glassa",
+        "glassb",
+        "brush",
+        "ding",
+    ],
+)
 def test_sanitize_maps_unknown_voices_to_glass(env, bad):
     assert junk_db(env, soundVoice=bad).soundVoice == "glass"
 
@@ -1321,7 +1374,9 @@ def test_chime_paths_has_exactly_the_four_voices():
 def test_no_leftover_old_voice_files_and_exactly_the_four_voices_ship():
     for folder in (ROOT / "media" / "chime").iterdir():
         names = sorted(p.name for p in folder.iterdir())
-        assert names == sorted(f"{v}{n}.ogg" for v in ALL_VOICES for n in range(1, 7)), folder
+        assert names == sorted(
+            f"{v}{n}.ogg" for v in ALL_VOICES for n in range(1, 7)
+        ), folder
         assert not [n for n in names if n.startswith(("glassb", "brush", "ding"))]
 
 

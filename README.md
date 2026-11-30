@@ -51,9 +51,9 @@ Open the Wago app, choose WoW Forever, and search for XP Orbs, or use the
 
 ## Usage
 
-Settings are saved per account in `XPOrbsDB`. The options panel is under Esc > Options > AddOns > XP Orbs, or
+Settings are saved in profiles (see below), in `XPOrbsDB`. The options panel is under Esc > Options > AddOns > XP Orbs, or
 `/xporbs options`. The minimap button and the XP Orbs entry in the minimap's addon menu open it too (click again to
-close it); right-click either one to turn the orbs on or off. Shift + right-click on the minimap button hides it (bring it
+close it); right-click either one to turn the orbs on or off (the icon turns grey while they are off). Shift + right-click on the minimap button hides it (bring it
 back with `/xporbs minimap on` or the "Show minimap button" option).
 
 ![The XP Orbs options panel](docs/images/options.png)
@@ -63,7 +63,7 @@ back with `/xporbs minimap on` or the "Show minimap button" option).
 | `/xporbs` | Open the options panel (the same as the minimap button's left-click). |
 | `/xporbs help` | List the commands. |
 | `/xporbs options` | Open the options panel. |
-| `/xporbs status` | Print the version, the settings that matter, and the state of each part of the addon. |
+| `/xporbs status [chat]` | Open a window with the version, the settings that matter and the state of each part of the addon, selected so you can copy it into a bug report. `chat` prints it in chat instead. |
 | `/xporbs test [pct] [rested] [popstream\|crossfade\|stream] [nameplate\|direct] [smooth\|chaos\|helix]` | Fire a test burst. `pct` is the percent of a level it represents (default 5, up to 1000). `rested` colours part of it as rested. A style name overrides the saved style for this burst, `nameplate` or `direct` picks Popstream's pop, and `smooth`, `chaos` or `helix` overrides the flight pathing. |
 | `/xporbs test stress [n]` | Fire `n` test bursts (default 20, up to 100) spread over about 2 seconds, to see how a big pull looks and runs. |
 | `/xporbs perf [reset]` | Print the addon's memory use, the average and worst time of an orb frame, and how much of the orb pool is in use. `reset` zeroes the frame timings. |
@@ -90,17 +90,18 @@ back with `/xporbs minimap on` or the "Show minimap button" option).
 
 The panel has these sections, most-used first:
 
-- **General:** the Profile picker (see below), enable, orbs at max level, quest bursts, exploration bursts, the minimap button and the debug log.
+- **General:** the Profile picker (see below), enable, orbs at max level, quest bursts, exploration bursts, the minimap button, the debug log and a Copy status button (the same window as `/xporbs status`).
 - **Look:** the orb shape dropdown and, in a box under it, that shape's own size, quantity multiplier, opacity and extras
-  (Overlap Type, Sparkle, Pulsing, Crackle speed); then the trail and its opacity, orb colour (or your class colour),
-  rested orb colour (a tickbox and a swatch in one row) and the maximum orbs per burst.
+  (Overlap Type, Sparkle, Pulsing, Crackle speed); then the trail and its opacity, primary colour (or your class colour), an optional
+  secondary colour with its share of the orbs, rested orb colour (a tickbox and a swatch in one row) and the maximum orbs per burst.
 - **Flight:** the Flight pathing dropdown, the Speed type dropdown (Relative speed, the default, where orbs always
   arrive after a set time, or Constant speed, where they always move at the same speed) with its Flight time or Flight
   speed slider,
   the kill style and the zoom-scaled spread.
 - **Arrival:** the XP bar frame and its picker (the options step aside while you pick), the shape of the target frame,
-  the landing point with a Set Landing Point button that parks one orb where orbs land and a Test Glow button that
-  flashes the arrival glow there, a landing offset, and the arrival glow with its intensity.
+  the landing point (Auto, or a corner, an edge or the centre of the frame) with a Set Landing Point button that parks one orb where orbs land and a Test Glow button that
+  flashes the arrival glow there, a landing offset, the arrival glow with its intensity and height, and the orb layer (which windows the orbs draw
+  above).
 - **Sound:** the arrival chime with its sound (Glass, Coin, Swish or Pixel) and volume.
 
 The panel also has a **Reset this profile** button. To try your settings, use the Test Kill button on the test target, below.
@@ -329,7 +330,7 @@ To check for Lua errors, run `/console scriptErrors 1`.
 
 Open an issue on [GitHub](https://github.com/Talotan/XPOrbs/issues) and include:
 
-- the output of `/xporbs status`;
+- the report from `/xporbs status` (copy it from the window it opens);
 - if you can, the debug log: run `/xporbs debug on`, reproduce the problem, `/reload`, then attach
   `WTF\Account\<account>\SavedVariables\XPOrbs.lua`. It holds counts and timings only, never names or GUIDs.
 
