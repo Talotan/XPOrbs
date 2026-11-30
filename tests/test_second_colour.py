@@ -449,7 +449,7 @@ def test_the_row_sits_above_the_rested_row_in_the_same_layout(look):
     )
     assert tick.points[1][4] == rested_tick.points[1][4]
     assert swatch.points[1][4] == rested_swatch.points[1][4]
-    assert "Second orb colour" in panel_texts(m)
+    assert "Secondary Colour" in panel_texts(m)
 
 
 def test_the_tickbox_toggles_and_the_swatch_follows(look):
@@ -482,8 +482,8 @@ def test_the_tickbox_tooltip(look):
     m = look
     m.stub.hover(ctl(m, "color2On"))
     assert str(m.stub.tooltip.text) == (
-        "Mixes a second colour in with your orb colour. Rested orbs keep the rested colour. "
-        "Class colour only replaces the main orb colour."
+        "Mixes the secondary colour in with your primary colour. Rested orbs keep the rested orb colour. "
+        "Class colour only replaces the primary colour."
     )
 
 
@@ -509,7 +509,7 @@ def test_the_share_slider_is_hidden_while_off_and_shown_while_on(look):
     m.stub.click(ctl(m, "color2On"))
     assert row.shown
     assert (slider.minV, slider.maxV, slider.step) == (0, 100, 5)
-    assert "Second colour share" in panel_texts(m)
+    assert "Secondary share" in panel_texts(m)
     m.stub.click(ctl(m, "color2On"))
     assert not row.shown
 

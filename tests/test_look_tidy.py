@@ -59,7 +59,7 @@ def test_one_row_holds_the_rested_tickbox_and_swatch(m):
     row = m.opt.rows["restedTint"]
     assert same(m, row, m.opt.rows["restedColor"])
     assert any(
-        f.text == "Rested orb colour" and same(m, f.parentFrame, row)
+        f.text == "Rested Orb Colour" and same(m, f.parentFrame, row)
         for f in m.stub.frames.values()
         if f.kind == "FontString"
     )

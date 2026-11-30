@@ -26,8 +26,8 @@ local ORB_SHAPE_DESC = {
     crackle = "A bright core with lightning crackling round its edge.",
 }
 local PULSE_TIP = "Bubble orbs gently swell and shrink."
-local SECOND_TIP = "Mixes a second colour in with your orb colour. Rested orbs keep the rested colour. "
-    .. "Class colour only replaces the main orb colour."
+local SECOND_TIP = "Mixes the secondary colour in with your primary colour. Rested orbs keep the rested orb colour. "
+    .. "Class colour only replaces the primary colour."
 local CAP_TIP = "Lowering the cap can improve performance on less powerful computers."
 
 -- The orb shape's own reset: back to the default shape (which swaps the look settings, like picking it does).
@@ -275,10 +275,10 @@ local function buildLook(y)
     end
     y = y + 32 + GROUP_GAP
 
-    -- Orb colour: swatch + "Class colour" checkbox; one reset button resets both
+    -- Primary Colour (db.color): swatch + "Class colour" checkbox; one reset button resets both
     local colourRow = newRow(y, 28)
     Options.rows.color = colourRow
-    local colourLabel = label(colourRow, "Orb colour", LABEL_X)
+    local colourLabel = label(colourRow, "Primary Colour", LABEL_X)
     local swatchBtn = swatch(colourRow, "color", CTRL_X)
     local classColourCheck = newCheck(colourRow, 297)
     label(colourRow, "Class colour", 297 + 24 + 2)
@@ -302,12 +302,12 @@ local function buildLook(y)
         colourLabel:Hide() -- no colour picker on this client: the colour can't be edited, class colour still works
     end
 
-    -- Second orb colour: tickbox, then the swatch under the Class colour tickbox, dimmed while off, one reset for both.
-    -- Under it, while it is on, the share slider; the Rested orb colour row comes after both.
+    -- Secondary Colour (db.color2On, db.color2): tickbox, then the swatch under the Class colour tickbox, dimmed while
+    -- off, one reset for both. Under it, while it is on, the share slider; the Rested Orb Colour row comes after both.
     y = y + 30
     local secondRow = newRow(y, 28)
     Options.rows.color2On, Options.rows.color2 = secondRow, secondRow
-    label(secondRow, "Second orb colour", LABEL_X)
+    label(secondRow, "Secondary Colour", LABEL_X)
     local secondCheck = newCheck(secondRow, CTRL_X - 3)
     secondCheck:SetScript("OnClick", function(self)
         settings().color2On = self:GetChecked() and true or false
@@ -331,18 +331,18 @@ local function buildLook(y)
         secondSwatch:SetAlpha(on and 1 or SWATCH_OFF_ALPHA)
     end
     y = y + 28
-    slider(y, "colorBalance", "Second colour share", "%d%%", "%", nil, { labelX = LABEL_X + 16 })
+    slider(y, "colorBalance", "Secondary share", "%d%%", "%", nil, { labelX = LABEL_X + 16 })
     -- the rested row sits 2 px under the slider's 32 px row, the usual gap between colour rows
     y = y + 32 + 2
 
-    -- Rested orb colour: the same layout as the second colour row (tickbox db.restedTint, then its swatch
+    -- Rested Orb Colour: the same layout as the second colour row (tickbox db.restedTint, then its swatch
     -- db.restedColor under the Class colour tickbox, dimmed while off, one reset for both). It starts closed up under
     -- the second colour row (the share slider is hidden by default); the refresh at the end moves it down while the
     -- slider shows.
     local restedY = y
     local restedRow = newRow(restedY - 32, 28)
     Options.rows.restedTint, Options.rows.restedColor = restedRow, restedRow
-    local restedLabel = label(restedRow, "Rested orb colour", LABEL_X)
+    local restedLabel = label(restedRow, "Rested Orb Colour", LABEL_X)
     local restedCheck = newCheck(restedRow, CTRL_X - 3)
     restedCheck:SetScript("OnClick", function(self)
         settings().restedTint = self:GetChecked() and true or false
