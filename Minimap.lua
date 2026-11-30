@@ -10,6 +10,7 @@ ns.Minimap = Btn
 
 local NAME = "XPOrbs"
 local ICON = "Interface\\AddOns\\XPOrbs\\media\\icon"
+local ICON_OFF = "Interface\\AddOns\\XPOrbs\\media\\icon-off" -- the same art in grey, shown while orbs are off
 local GREY = 0.7
 
 local ldb, ldbi -- LibDataBroker and LibDBIcon, when they loaded
@@ -42,6 +43,26 @@ end
 
 local function stateText()
     return settings().enabled and "orbs on" or "orbs off"
+end
+
+-- Points the button at the coloured icon while orbs are on and the grey one while they are off. LibDBIcon re-applies
+-- dataObject.icon itself when it changes, so only the attribute is written (and only when it differs). Safe to call at
+-- any time: it does nothing until the button is registered, and when a library is missing. It is called wherever
+-- enabled or the active profile can change: the right-click, register(), ns.ActivateProfile (every profile operation
+-- and reset goes through it) and the options kit's changed() (every checkbox, reset button and Refresh).
+function Btn.RefreshIcon()
+    if not (registered and dataObject) then
+        return
+    end
+    local want = settings().enabled and ICON or ICON_OFF
+    if dataObject.icon ~= want then
+        local ok, err = pcall(function()
+            dataObject.icon = want
+        end)
+        if not ok then
+            fail(err)
+        end
+    end
 end
 
 -- True when the Settings window is open on our own category; closing it lives in Options.lua (the picker uses both).
@@ -77,6 +98,7 @@ local function click(button)
     elseif button == "RightButton" then
         local saved = settings()
         saved.enabled = not saved.enabled
+        Btn.RefreshIcon()
         ns.Print(stateText())
         refreshOpenOptions()
     elseif optionsOpen() then
@@ -167,6 +189,7 @@ local function register()
         end
         ldbi:Register(NAME, dataObject, saved.minimap)
         registered = true
+        Btn.RefreshIcon() -- the saved state: a character that logs in with orbs off gets the grey icon
     end)
     if not ok then
         ldbi = nil

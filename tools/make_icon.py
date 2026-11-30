@@ -4,10 +4,12 @@ icon.tga is borderless (LibDBIcon draws its own round ring). icon-list.tga is th
 gold rounded-square frame with a dark inner line and navy fill (like the neighbouring list icons),
 because the AddOns list draws the toc IconTexture with no frame of its own.
 
-Run: uv run --with pillow --with numpy python tools/make_icon.py [--purple]
+Run: uv run --with pillow --with numpy python tools/make_icon.py [--purple | --off]
 The gold "XP" is erased (the name is printed next to the icon everywhere it shows, and at 16-20 px the letters
 smear), then the comet is cropped so it sits centred. Writes a 64x64 uncompressed 32-bit TGA (bottom-left origin),
 like tools/make_textures.py. --purple rotates the blue orbs to the normal-orb purple (hue ~278 deg).
+--off only reads the existing media/icon.tga and writes media/icon-off.tga, its greyed copy for the minimap button
+while orbs are off (nothing else is regenerated).
 """
 
 import sys
@@ -20,6 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "docs" / "images" / "icon.png"
 OUT = ROOT / "media" / "icon.tga"
 OUT_LIST = ROOT / "media" / "icon-list.tga"
+OUT_OFF = ROOT / "media" / "icon-off.tga"
+OFF_LEVEL = 0.75  # the grey copy is dimmed to this fraction of its luminance, so it reads as switched off
 SIZE = 64
 CROP = (
     60,
@@ -143,7 +147,19 @@ def frame(art):
     return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), al]).round().astype(np.uint8), "RGBA")
 
 
+def make_off() -> None:
+    """media/icon.tga -> media/icon-off.tga: RGB to Rec.601 luminance times OFF_LEVEL, alpha unchanged."""
+    rgba = np.asarray(Image.open(OUT).convert("RGBA"), float)
+    lum = (rgba[..., :3] * np.array([0.299, 0.587, 0.114])).sum(-1) * OFF_LEVEL
+    grey = np.dstack([lum, lum, lum, rgba[..., 3]]).round().clip(0, 255).astype(np.uint8)
+    Image.fromarray(grey, "RGBA").save(OUT_OFF, format="TGA", compression=None)
+    print(f"wrote {OUT_OFF.relative_to(ROOT)} ({OUT_OFF.stat().st_size} bytes)")
+
+
 def main() -> None:
+    if "--off" in sys.argv[1:]:
+        make_off()
+        return
     art = erase_text(Image.open(SRC).convert("RGB"))
     if "--purple" in sys.argv[1:]:
         art = purple(art)

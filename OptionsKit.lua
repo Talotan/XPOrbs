@@ -97,6 +97,9 @@ end
 local function changed()
     updateResets()
     applyDim()
+    if ns.Minimap then
+        ns.Minimap.RefreshIcon() -- the Enabled box and its reset change the minimap icon
+    end
 end
 
 -- Re-read every control from ns.db (OnShow, reset, slash changes).

@@ -37,6 +37,7 @@ def test_toc_files_present(zip_names_and_toc):
         "media/flash.tga",
         "media/icon.tga",
         "media/icon-list.tga",
+        "media/icon-off.tga",
         "LICENSE",
         "Libs/README.md",
         "Libs/LibStub/LibStub.lua",

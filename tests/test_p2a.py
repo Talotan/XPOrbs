@@ -154,6 +154,143 @@ def test_compartment_click_enter_leave(m):
     assert gt.shown is False
 
 
+# ---------------------------------------------------------------- the icon follows enabled
+
+ICON_ON = r"Interface\AddOns\XPOrbs\media\icon"
+ICON_OFF = r"Interface\AddOns\XPOrbs\media\icon-off"
+
+
+def is_ok(result):
+    return result is True  # a refusal comes back as (False, reason)
+
+
+def read_tga(name):
+    raw = (ROOT / "media" / name).read_bytes()
+    w, h = struct.unpack("<HH", raw[12:16])
+    return raw[:18], raw[18 : 18 + w * h * 4]
+
+
+def test_icon_after_load_follows_enabled(env):
+    assert make(env).p2a.object.icon == ICON_ON
+
+
+def test_icon_after_load_is_grey_when_saved_disabled(env):
+    saved = env.lua.table_from({"version": 8, "profiles": env.lua.table_from(
+        {"Default": env.lua.table_from({"enabled": False})})})
+    env.G.XPOrbsDB = saved
+    m = make(env)
+    assert m.db.enabled is False and m.p2a.object.icon == ICON_OFF
+
+
+@pytest.mark.parametrize("via_compartment", [False, True])
+def test_right_click_swaps_the_icon(m, via_compartment):
+    def right_click():
+        if via_compartment:
+            m.G.XPOrbs_OnAddonCompartmentClick(NAME, "RightButton")
+        else:
+            m.p2a.object.OnClick(None, "RightButton")
+
+    assert m.p2a.object.icon == ICON_ON
+    right_click()
+    assert m.db.enabled is False and m.p2a.object.icon == ICON_OFF
+    right_click()
+    assert m.db.enabled is True and m.p2a.object.icon == ICON_ON
+
+
+def test_enabled_checkbox_and_its_reset_swap_the_icon(m):
+    show(m)
+    m.stub.click(ctl(m, "enabled"))
+    assert m.db.enabled is False and m.p2a.object.icon == ICON_OFF
+    m.stub.click(m.opt.resets["enabled"])  # the row's reset puts it back on
+    assert m.db.enabled is True and m.p2a.object.icon == ICON_ON
+    m.stub.click(ctl(m, "enabled"))
+    assert m.p2a.object.icon == ICON_OFF
+    m.stub.click(ctl(m, "enabled"))
+    assert m.p2a.object.icon == ICON_ON
+
+
+def test_slash_reset_and_the_panel_reset_swap_the_icon_back(m):
+    m.p2a.object.OnClick(None, "RightButton")
+    assert m.p2a.object.icon == ICON_OFF
+    m.slash("reset")
+    assert m.db.enabled is True and m.p2a.object.icon == ICON_ON
+    m.p2a.object.OnClick(None, "RightButton")
+    assert m.p2a.object.icon == ICON_OFF
+    show(m)
+    m.stub.click(m.opt.resetAll)
+    m.stub.popupAccept(m.stub.popupDialog)
+    assert m.db.enabled is True and m.p2a.object.icon == ICON_ON
+
+
+def test_profile_operations_swap_the_icon(m):
+    ns, profiles, icon = m.ns, m.ns.Profiles, lambda: m.p2a.object.icon
+    assert is_ok(profiles.New("Off"))  # a copy of Default (enabled), now active
+    ns.db.enabled = False  # the box changed behind the icon's back: only a profile change fixes it
+    assert icon() == ICON_ON
+    assert is_ok(profiles.Switch("Default"))
+    assert ns.db.enabled is True and icon() == ICON_ON
+    assert is_ok(profiles.Switch("Off"))  # the other state
+    assert ns.db.enabled is False and icon() == ICON_OFF
+    assert is_ok(profiles.CopyFrom("Default"))  # Off becomes a copy of the enabled Default
+    assert ns.db.enabled is True and icon() == ICON_ON
+    ns.db.enabled = False
+    assert is_ok(profiles.New("Off2"))  # a copy of a disabled profile
+    assert ns.db.enabled is False and icon() == ICON_OFF
+    assert is_ok(profiles.Reset())
+    assert ns.db.enabled is True and icon() == ICON_ON
+    m.account.profiles["Default"].enabled = False
+    assert is_ok(profiles.Switch("Default"))
+    assert icon() == ICON_OFF
+    assert is_ok(profiles.Switch("Off2"))
+    assert icon() == ICON_ON
+    assert is_ok(profiles.Delete("Off2"))  # active profile deleted: back on Default, which is off
+    assert ns.activeProfile == "Default" and ns.db.enabled is False and icon() == ICON_OFF
+
+
+def test_icon_is_only_written_when_it_differs(m):
+    obj, writes = m.p2a.object, m.lua.table()
+    m.lua.eval(
+        """function(obj, writes)
+            local real = {}
+            for k, v in pairs(obj) do real[k] = v; obj[k] = nil end
+            setmetatable(obj, {
+                __index = real,
+                __newindex = function(_, k, v) if k == "icon" then writes[#writes + 1] = v end real[k] = v end,
+            })
+        end"""
+    )(obj, writes)
+    m.ns.Minimap.RefreshIcon()
+    m.ns.Minimap.RefreshIcon()
+    assert len(lua_list(writes)) == 0
+    m.p2a.object.OnClick(None, "RightButton")
+    assert [str(x) for x in lua_list(writes)] == [ICON_OFF]
+
+
+@pytest.mark.parametrize("kw", [{"libs": False}, {"drop": "LibDBIcon-1.0"}, {"drop": "LibDataBroker-1.1"}])
+def test_refresh_icon_is_a_no_op_without_the_libraries(env, kw):
+    m = make(env, **kw)
+    m.ns.Minimap.RefreshIcon()
+    m.G.XPOrbs_OnAddonCompartmentClick(NAME, "RightButton")
+    m.ns.Profiles.Reset()
+    show(m)
+    m.stub.click(ctl(m, "enabled"))
+
+
+def test_icon_off_tga_is_a_grey_copy_of_the_icon():
+    head_on, px_on = read_tga("icon.tga")
+    head_off, px_off = read_tga("icon-off.tga")
+    assert head_off == head_on
+    assert head_off[2] == 2 and head_off[12:16] == bytes([64, 0, 64, 0]) and head_off[16] == 32
+    assert len(px_off) == 64 * 64 * 4
+    for i in range(0, len(px_on), 4):
+        b, g, r, a = px_on[i : i + 4]  # TGA stores BGRA
+        ob, og, orr, oa = px_off[i : i + 4]
+        assert oa == a
+        assert ob == og == orr
+        lum = 0.299 * r + 0.587 * g + 0.114 * b
+        assert abs(ob - lum * 0.75) <= 1.0, i
+
+
 # ---------------------------------------------------------------- /xporbs minimap and the checkbox
 
 

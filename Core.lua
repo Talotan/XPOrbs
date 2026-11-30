@@ -663,6 +663,9 @@ function ns.ActivateProfile(name)
     sanitize(profile)
     ns.db = profile
     ns.activeProfile = name
+    if ns.Minimap then
+        ns.Minimap.RefreshIcon() -- the profile may have the other enabled state (the minimap icon is grey while off)
+    end
     return profile
 end
 
