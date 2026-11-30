@@ -25,7 +25,7 @@ ns.defaults = {
     restedColor = { 0.15, 0.38, 1.00 },
     -- the optional second orb colour: with color2On the normal (non-rested) orbs are split between `color` and
     -- `color2`, colorBalance percent of them (rounded, ties to the first colour) taking color2
-    color2 = { 1.00, 0.72, 0.20 },
+    color2 = { 1.00, 80 / 255, 80 / 255 }, -- #FF5050, a warm red
     color2On = false,
     colorBalance = 50,
     trail = true,

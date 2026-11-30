@@ -14,7 +14,7 @@ from test_v09 import make, pop_textures
 from test_v102 import load_db
 
 PRIMARY = [0.72, 0.28, 1.0]
-SECOND = [1.0, 0.72, 0.2]
+SECOND = [1.0, 80 / 255, 80 / 255]  # #FF5050
 GREEN = [0.1, 0.9, 0.3]
 RESTED = [0.15, 0.38, 1.0]
 
@@ -498,7 +498,7 @@ def test_one_reset_covers_the_tickbox_and_the_swatch(look):
         and m.opt.resets["color2On"].shown
     )
     m.stub.hover(m.opt.resets["color2On"])
-    assert str(m.stub.tooltip.text) == "Reset to default: off, #FFB833"
+    assert str(m.stub.tooltip.text) == "Reset to default: off, #FF5050"
     m.stub.click(m.opt.resets["color2On"])
     assert m.db.color2On is False
     assert [float(m.db.color2[i]) for i in (1, 2, 3)] == SECOND
