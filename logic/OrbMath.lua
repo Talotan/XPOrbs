@@ -75,6 +75,27 @@ function OrbMath.IsSecondary(j, nNormal, nSecondary)
     return floor(j * nSecondary / nNormal) > floor((j - 1) * nSecondary / nNormal)
 end
 
+-- The order the options preview gives the second colour to its nNormal normal orbs: the first nSecondary of the
+-- returned list take it. Slot j is ranked by frac(j * golden ratio), so the picks of every prefix are spread along the
+-- slots (a low-discrepancy sequence) and a higher share only ADDS orbs: one that took the colour at 20 % keeps it at
+-- 30 %. (Bursts use IsSecondary: each burst is new, so nothing has to stay put.) Empty for anything degenerate.
+local GOLDEN = (math.sqrt(5) - 1) / 2
+function OrbMath.SecondaryOrder(nNormal)
+    local order = {}
+    if type(nNormal) ~= "number" or nNormal ~= nNormal or nNormal < 1 then
+        return order
+    end
+    local key = {}
+    for j = 1, floor(nNormal) do
+        order[j] = j
+        key[j] = (j * GOLDEN) % 1
+    end
+    table.sort(order, function(a, b)
+        return key[a] < key[b]
+    end)
+    return order
+end
+
 -- Where a burst's rested bonus comes from. Chat wins; else a fresh exhaustion-pool drop for this kill; else an estimate
 -- from the current pool; else nothing.
 -- Forever drains the pool by the FULL gain of a kill, not just the bonus (in-game log, 2026-11-15: exhDrop == delta on

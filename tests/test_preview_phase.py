@@ -125,3 +125,15 @@ def test_flying_orbs_still_get_a_fresh_phase_each_set_up(env):
         m.ns.OrbShapes.by.bubble.setup(tex[1], tex[2], tex[3], st, 1, 1, 1)
         phases.add(float(st.phase))
     assert len(phases) > 1
+
+
+@pytest.mark.parametrize("shape", list(ANIM))
+def test_a_set_up_draws_at_once_so_no_frame_shows_an_empty_preview(env, shape):
+    # a slider can change the look after the preview's OnUpdate already ran this frame; the set-up hides and restyles
+    # every texture, so it must draw them again itself or the frame is rendered with no orbs (a black flicker)
+    m = with_shape(env, shape)
+    box = preview(m)
+    m.db.color2On = True
+    resync(m)  # no tick after it
+    for i in range(1, int(box.n) + 1):
+        assert box.tex[(i - 1) * 3 + 2].shown, i  # the body

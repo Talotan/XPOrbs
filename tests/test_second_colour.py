@@ -5,6 +5,7 @@ primary, and the Look tab's tickbox, swatch and share slider."""
 import math
 
 import pytest
+from conftest import lua_list
 from test_m5 import build, ctl, panel_texts, show
 from test_p2_unknown import fire, live_recs
 from test_shape_look import up
@@ -103,6 +104,33 @@ def test_is_secondary_has_exactly_s_trues_and_spreads_them(m):
     flags = [bool(f(j, 10, 3)) for j in range(1, 11)]
     assert not any(a and b for a, b in zip(flags, flags[1:]))
     assert [bool(f(j, 10, 5)) for j in range(1, 11)] == [False, True] * 5
+
+
+PHI = (math.sqrt(5) - 1) / 2
+
+
+def secondary_order(n):
+    """The preview's pick order: normal slot j ranked by frac(j * golden ratio)."""
+    return sorted(range(1, n + 1), key=lambda j: (j * PHI) % 1)
+
+
+def test_secondary_order_is_a_spread_permutation(m):
+    f = om(m).SecondaryOrder
+    for n in range(31):
+        order = [int(x) for x in lua_list(f(n))] if n else []
+        assert sorted(order) == list(range(1, n + 1)), n
+        assert order == secondary_order(n), n
+        # every prefix is spread out: no gap between picks (or to the ends) much wider than an even share
+        for k in range(1, n + 1):
+            picks = sorted(order[:k])
+            gaps = [b - a for a, b in zip([0] + picks, picks + [n + 1])]
+            assert max(gaps) <= 3 * (n + 1) / k + 1, (n, k, picks)
+
+
+def test_secondary_order_degenerate_inputs_are_empty(m):
+    f = om(m).SecondaryOrder
+    for bad in (None, "a", -2, 0, float("nan")):
+        assert len(lua_list(f(bad))) == 0
 
 
 def test_is_secondary_degenerate_inputs_are_false(m):
@@ -377,11 +405,28 @@ def test_the_preview_shows_the_same_mix(m):
     assert len(slots) >= 6 and any(r for r, _ in slots) and not all(r for r, _ in slots)
     normals = [t for r, t in slots if not r]
     _, s = split(len(normals), 50)
+    picked = set(secondary_order(len(normals))[:s])
     for j, tint in enumerate(normals, start=1):
-        assert near(tint, GREEN if is_secondary(j, len(normals), s) else PRIMARY), j
+        assert near(tint, GREEN if j in picked else PRIMARY), j
     for r, tint in slots:
         if r:
             assert near(tint, RESTED)
+
+
+def test_raising_the_share_only_adds_secondary_orbs_in_the_preview(m):
+    # an orb that took the second colour keeps it as the share goes up, so the slider reads as "more of them"
+    up(m)
+    mix(m, balance=0)
+    m.db.density, m.db.previewCluster = 200, False
+    sp = sync(m)
+    previous = set()
+    for balance in range(0, 101, 5):
+        m.db.colorBalance = balance
+        sp = sync(m)
+        now = {i for i, (r, t) in enumerate(preview_bodies(sp)) if not r and near(t, GREEN)}
+        assert previous <= now, balance
+        previous = now
+    assert previous and all(near(t, GREEN) for r, t in preview_bodies(sp) if not r)
 
 
 def test_the_preview_off_shows_primary_only(m):

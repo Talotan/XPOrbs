@@ -548,6 +548,12 @@ local function configure(db, red, green, blue)
     if not db.color2On then
         secondCount = 0
     end
+    -- the picks are nested (OrbMath.SecondaryOrder), so dragging the share up only adds orbs of the second colour
+    local isSecond = {}
+    local order = ns.OrbMath.SecondaryOrder(normalCount)
+    for k = 1, secondCount do
+        isSecond[order[k]] = true
+    end
     local normalIndex = 0
     orbArea.n = n
     for i = 1, MAX_ORBS do
@@ -567,7 +573,7 @@ local function configure(db, red, green, blue)
             local colour = rested[i] and restedColour or { red, green, blue }
             if not rested[i] then
                 normalIndex = normalIndex + 1
-                if ns.OrbMath.IsSecondary(normalIndex, normalCount, secondCount) then
+                if isSecond[normalIndex] then
                     colour = db.color2
                 end
             end
@@ -626,6 +632,13 @@ local function configureIfChanged()
     if now ~= configuredSignature then
         configuredSignature = now
         configure(db, red, green, blue)
+        -- draw at once: configure hid and restyled every texture, and this frame's OnUpdate may already have run (a
+        -- slider moved), so without it the frame would be rendered with no orbs at all (a one-frame black flicker)
+        local ok, err = pcall(draw, db)
+        if not ok and not errSeen then
+            errSeen = true
+            ns:Log("PREVIEW_ERR %s", string.sub(tostring(err), 1, 120))
+        end
     end
     ShapePreview.check:SetChecked(db.previewCluster == true)
 end
