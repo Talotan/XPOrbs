@@ -117,14 +117,20 @@ local function swatch(row, key, x)
         end
         local colour = settings()[key]
         local prev = { colour[1], colour[2], colour[3] }
-        local owner = ns.db -- a profile switch while the picker is open must not write into the new profile
+        -- A profile switch while the picker is open must not write into the new profile, and a reset or copy rewrites
+        -- the same table in place (its epoch changes): nothing may be written into the rewritten profile either.
+        local owner = ns.db
+        local epoch = ns.Profiles and ns.Profiles.Epoch(owner) or 0
+        local function stale()
+            return epoch ~= (ns.Profiles and ns.Profiles.Epoch(owner) or 0)
+        end
         ColorPickerFrame:SetupColorPickerAndShow({
             r = prev[1],
             g = prev[2],
             b = prev[3],
             hasOpacity = false,
             swatchFunc = function()
-                if pickerSyncing or ns.db ~= owner then
+                if pickerSyncing or stale() or ns.db ~= owner then
                     return
                 end
                 local r, g, blue = ColorPickerFrame:GetColorRGB()
@@ -134,7 +140,12 @@ local function swatch(row, key, x)
                 keepHue(key)
             end,
             cancelFunc = function()
+                if stale() then
+                    return
+                end
                 if ns.db ~= owner then
+                    -- the panel shows another profile now: give the one the picker was opened on its colour back
+                    owner[key] = { prev[1], prev[2], prev[3] }
                     return
                 end
                 settings()[key] = { prev[1], prev[2], prev[3] }

@@ -101,8 +101,14 @@ SAVE_141 = {
 }  # fmt: skip
 
 # what 1.4.2+ added to the defaults after 1.4.1: filled in on load
-ADDED_AFTER_141 = {"orbStrata": "FULLSCREEN_DIALOG", "targetAnchor": "fill", "glowHeight": 0,
-    "color2": {1: 1.0, 2: 80 / 255, 3: 80 / 255}, "color2On": False, "colorBalance": 50}
+ADDED_AFTER_141 = {
+    "orbStrata": "FULLSCREEN_DIALOG",
+    "targetAnchor": "fill",
+    "glowHeight": 0,
+    "color2": {1: 1.0, 2: 80 / 255, 3: 80 / 255},
+    "color2On": False,
+    "colorBalance": 50,
+}
 
 ARIA = ("Aria", "Stormvale")
 BREN = ("Bren", "Oakfield")
@@ -1071,12 +1077,16 @@ def test_a_switch_reapplies_the_orb_layer_and_repaints_the_panel(env):
     assert is_ok(env.ns.Profiles.CopyFrom("Default"))
     assert calls == ["strata", "refresh"]
     calls.clear()
-    assert is_ok(env.ns.Profiles.Delete("Solo"))  # the current profile: Default comes back, so it applies again
+    assert is_ok(
+        env.ns.Profiles.Delete("Solo")
+    )  # the current profile: Default comes back, so it applies again
     assert calls == ["strata", "refresh"]
     assert is_ok(env.ns.Profiles.New("Extra"))
     assert is_ok(env.ns.Profiles.Switch("Default"))
     calls.clear()
-    assert is_ok(env.ns.Profiles.Delete("Extra"))  # not the current profile: nothing changed
+    assert is_ok(
+        env.ns.Profiles.Delete("Extra")
+    )  # not the current profile: nothing changed
     assert calls == []
 
 
@@ -1246,7 +1256,9 @@ def test_the_minimap_checkbox_follows_the_account_table_across_a_switch(env):
     assert m.account.minimap.hide is False and m.ns.db.minimap is None
 
 
-def test_a_colour_picker_left_open_across_a_switch_never_writes_into_the_new_profile(env):
+def test_a_colour_picker_left_open_across_a_switch_never_writes_into_the_new_profile(
+    env,
+):
     from test_m5 import build, ctl, show
 
     m = build(env)
@@ -1256,11 +1268,225 @@ def test_a_colour_picker_left_open_across_a_switch_never_writes_into_the_new_pro
     info = m.G.ColorPickerFrame.info
     assert is_ok(m.ns.Profiles.New("Solo"))
     m.ns.db.color[1], m.ns.db.color[2], m.ns.db.color[3] = 0.6, 0.6, 0.6
-    m.G.ColorPickerFrame.r, m.G.ColorPickerFrame.g, m.G.ColorPickerFrame.b = 0.9, 0.9, 0.9
+    m.G.ColorPickerFrame.r, m.G.ColorPickerFrame.g, m.G.ColorPickerFrame.b = (
+        0.9,
+        0.9,
+        0.9,
+    )
     info.swatchFunc()
     info.cancelFunc()
     assert [m.ns.db.color[i] for i in (1, 2, 3)] == pytest.approx([0.6, 0.6, 0.6])
-    assert [m.G.XPOrbsDB.profiles.Default.color[i] for i in (1, 2, 3)] == pytest.approx([0.3, 0.3, 0.3])
+    assert [m.G.XPOrbsDB.profiles.Default.color[i] for i in (1, 2, 3)] == pytest.approx(
+        [0.3, 0.3, 0.3]
+    )
+
+
+def _picker_open(m, key="color", rgb=(0.3, 0.3, 0.3)):
+    from test_m5 import ctl
+
+    m.ns.db[key][1], m.ns.db[key][2], m.ns.db[key][3] = rgb
+    m.stub.click(ctl(m, key))
+    return m.G.ColorPickerFrame.info
+
+
+def _drag(m, info, rgb):
+    cp = m.G.ColorPickerFrame
+    cp.r, cp.g, cp.b = rgb
+    info.swatchFunc()
+
+
+def _colour(profile, key="color"):
+    return [profile[key][i] for i in (1, 2, 3)]
+
+
+def test_cancelling_a_picker_after_a_switch_gives_the_old_profile_its_colour_back(env):
+    from test_m5 import build, show
+
+    m = build(env)
+    show(m)
+    info = _picker_open(m)
+    _drag(m, info, (0.5, 0.5, 0.5))
+    assert _colour(m.ns.db) == pytest.approx([0.5, 0.5, 0.5])  # half-dragged on Default
+    assert is_ok(m.ns.Profiles.New("Solo"))
+    m.ns.db.color[1], m.ns.db.color[2], m.ns.db.color[3] = 0.6, 0.6, 0.6
+    info.cancelFunc()
+    assert _colour(m.G.XPOrbsDB.profiles.Default) == pytest.approx([0.3, 0.3, 0.3])
+    assert _colour(m.ns.db) == pytest.approx([0.6, 0.6, 0.6])
+
+
+def test_a_picker_dragged_after_a_reset_leaves_the_reset_profile_at_its_defaults(env):
+    from test_m5 import build, show
+
+    m = build(env)
+    show(m)
+    info = _picker_open(m)
+    default = py(m.ns.defaults)["color"]
+    assert is_ok(m.ns.Profiles.Reset())
+    _drag(m, info, (0.9, 0.9, 0.9))
+    assert _colour(m.ns.db) == pytest.approx([default[1], default[2], default[3]])
+
+
+def test_cancelling_a_picker_after_a_reset_leaves_the_reset_profile_at_its_defaults(
+    env,
+):
+    from test_m5 import build, show
+
+    m = build(env)
+    show(m)
+    info = _picker_open(m)
+    default = py(m.ns.defaults)["color"]
+    assert is_ok(m.ns.Profiles.Reset())
+    info.cancelFunc()
+    assert _colour(m.ns.db) == pytest.approx([default[1], default[2], default[3]])
+
+
+def test_a_picker_across_a_copy_never_writes_into_the_copied_profile(env):
+    from test_m5 import build, show
+
+    m = build(env)
+    show(m)
+    assert is_ok(m.ns.Profiles.New("Solo"))
+    m.ns.db.color[1], m.ns.db.color[2], m.ns.db.color[3] = 0.8, 0.7, 0.6
+    assert is_ok(m.ns.Profiles.Switch("Default"))
+    info = _picker_open(m, rgb=(0.2, 0.2, 0.2))
+    assert is_ok(m.ns.Profiles.CopyFrom("Solo"))
+    _drag(m, info, (0.9, 0.9, 0.9))
+    info.cancelFunc()
+    assert _colour(m.ns.db) == pytest.approx([0.8, 0.7, 0.6])
+
+
+def test_the_epoch_of_a_profile_only_moves_when_it_is_rewritten_in_place(env):
+    from test_m5 import build
+
+    m = build(env)
+    P = m.ns.Profiles
+    default = m.ns.db
+    assert P.Epoch(default) == 0 and P.Epoch(m.lua.table()) == 0
+    assert is_ok(P.New("Solo"))
+    solo = m.ns.db
+    assert P.Epoch(default) == 0 and P.Epoch(solo) == 0
+    assert is_ok(P.CopyFrom("Default"))
+    assert P.Epoch(solo) == 1 and P.Epoch(default) == 0
+    assert is_ok(P.Reset())
+    assert P.Epoch(solo) == 2
+
+
+def test_the_normal_open_drag_cancel_and_open_drag_ok_paths_still_work(env):
+    from test_m5 import build, show
+
+    m = build(env)
+    show(m)
+    info = _picker_open(m)
+    _drag(m, info, (0.5, 0.5, 0.5))
+    assert _colour(m.ns.db) == pytest.approx([0.5, 0.5, 0.5])
+    info.cancelFunc()
+    assert _colour(m.ns.db) == pytest.approx([0.3, 0.3, 0.3])
+    info = _picker_open(m)
+    _drag(m, info, (0.7, 0.7, 0.7))  # OK: Blizzard fires no further callback
+    assert _colour(m.ns.db) == pytest.approx([0.7, 0.7, 0.7])
+
+
+# ---------------------------------------------------------------- 11. picking the profile again at PLAYER_LOGIN
+
+
+def test_a_surname_that_arrives_after_the_load_still_picks_the_characters_profile(env):
+    play_as(
+        env, "Name", None
+    )  # regional names, but the surname isn't known yet: the key is just "Name"
+    load_db(env, {"profiles": {"Default": {"cap": 30}, "Mine": {"cap": 12}},
+                  "profileKeys": {"Name Surname": "Mine"}})  # fmt: skip
+    assert env.ns.Profiles.Current() == "Default"
+    play_as(env, "Name", "Surname")
+    env.ns.fire("PLAYER_LOGIN")
+    assert env.ns.Profiles.Current() == "Mine"
+    assert same(env, env.ns.db, env.G.XPOrbsDB.profiles.Mine)
+    assert env.ns.db.cap == 12
+    assert py(env.G.XPOrbsDB.profileKeys) == {"Name Surname": "Mine"}
+
+
+def test_a_character_that_was_unidentifiable_at_load_gets_its_profile_at_login(env):
+    play_as(env, None, None)
+    load_db(env, {"profiles": {"Default": {"cap": 30}, "Mine": {"cap": 12}},
+                  "profileKeys": {"Name Surname": "Mine"}})  # fmt: skip
+    assert env.ns.CharacterKey() is None and env.ns.Profiles.Current() == "Default"
+    play_as(env, "Name", "Surname")
+    env.ns.fire("PLAYER_LOGIN")
+    assert env.ns.Profiles.Current() == "Mine"
+    assert same(env, env.ns.db, env.G.XPOrbsDB.profiles.Mine)
+
+
+def test_login_with_the_same_key_changes_nothing(env):
+    play_as(env, "Name", "Surname")
+    load_db(env, {"profiles": {"Default": {"cap": 30}, "Mine": {"cap": 12}},
+                  "profileKeys": {"Name Surname": "Mine"}})  # fmt: skip
+    db, keys = env.ns.db, py(env.G.XPOrbsDB.profileKeys)
+    assert env.ns.Profiles.Current() == "Mine"
+    assert env.ns.Profiles.Resolve() is False
+    env.ns.fire("PLAYER_LOGIN")
+    assert same(env, env.ns.db, db) and env.ns.Profiles.Current() == "Mine"
+    assert py(env.G.XPOrbsDB.profileKeys) == keys
+
+
+def test_login_never_touches_profile_keys_when_the_character_has_no_pick(env):
+    load_db(
+        env,
+        {
+            "profiles": {"Default": {"cap": 30}, "Mine": {"cap": 12}},
+            "profileKeys": {"Bren Oakfield": "Mine"},
+        },
+    )
+    assert env.ns.Profiles.Resolve() is False
+    assert env.ns.Profiles.Current() == "Default"
+    assert py(env.G.XPOrbsDB.profileKeys) == {"Bren Oakfield": "Mine"}
+
+
+def test_login_changes_nothing_while_a_bench_run_is_active(env):
+    play_as(env, "Name", None)
+    load_db(env, {"profiles": {"Default": {"cap": 30}, "Mine": {"cap": 12}},
+                  "profileKeys": {"Name Surname": "Mine"}})  # fmt: skip
+    play_as(env, "Name", "Surname")
+    env.ns.Bench = env.lua.eval("{ IsRunning = function() return true end }")
+    env.ns.fire("PLAYER_LOGIN")
+    assert env.ns.Profiles.Current() == "Default"
+    env.ns.Bench = None
+    env.ns.fire("PLAYER_LOGIN")
+    assert env.ns.Profiles.Current() == "Mine"
+
+
+def test_login_falls_back_to_default_when_the_picked_profile_is_gone(env):
+    load_db(
+        env,
+        {
+            "profiles": {"Default": {"cap": 30}, "Mine": {"cap": 12}},
+            "profileKeys": {KEY_ARIA: "Mine"},
+        },
+    )
+    assert env.ns.Profiles.Current() == "Mine"
+    env.G.XPOrbsDB.profiles.Mine = (
+        None  # deleted behind the addon's back; profileKeys still points at it
+    )
+    env.ns.fire("PLAYER_LOGIN")
+    assert env.ns.Profiles.Current() == "Default"
+    assert same(env, env.ns.db, env.G.XPOrbsDB.profiles.Default)
+
+
+def test_login_without_a_key_changes_nothing(env):
+    load_db(
+        env,
+        {
+            "profiles": {"Default": {"cap": 30}, "Mine": {"cap": 12}},
+            "profileKeys": {KEY_ARIA: "Mine"},
+        },
+    )
+    play_as(env, None, None)
+    assert env.ns.Profiles.Resolve() is False
+    assert env.ns.Profiles.Current() == "Mine"
+
+
+def test_a_login_before_the_data_is_loaded_initialises_it(env):
+    env.load_addon()
+    env.ns.fire("PLAYER_LOGIN")
+    assert env.ns.account is not None and env.ns.Profiles.Current() == "Default"
 
 
 def test_a_switch_repaints_the_setup_window(env):
@@ -1277,4 +1503,6 @@ def test_a_switch_repaints_the_setup_window(env):
     m.account.setupDismissed = True
     assert is_ok(m.ns.Profiles.Switch("Solo"))
     assert window_controls["glowOffsetX_value"].text == "-30 px"
-    assert window_controls["dismiss"].checked is True  # the account flag does not follow the profile
+    assert (
+        window_controls["dismiss"].checked is True
+    )  # the account flag does not follow the profile

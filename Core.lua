@@ -1085,9 +1085,19 @@ end
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
+frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == ADDON then
         ns:InitDB()
+    elseif event == "PLAYER_LOGIN" then
+        -- The character's name may not have been known yet when the addon loaded, which would have left it on Default
+        -- for the whole session: pick its profile again now. (ns.Profiles is looked up here: it loads after this file.)
+        if not ns.account then
+            ns:InitDB()
+        end
+        if ns.account and ns.Profiles and ns.Profiles.Resolve then
+            pcall(ns.Profiles.Resolve)
+        end
     end
 end)
 ns.eventFrame = frame

@@ -336,7 +336,8 @@ local function addReset(row, name, keys, describe, custom, x)
 end
 
 -- opts.get() / opts.set(bool) replace the flat ns.db[key] read and write (the minimap row lives in a nested table);
--- such a row has no per-row reset button (the global reset covers it).
+-- such a row has no per-row reset button, and the minimap row is account-wide, so "Reset this profile" leaves it alone
+-- too.
 local function checkbox(y, key, labelStr, opts)
     opts = opts or {}
     local row = newRow(y, 28)

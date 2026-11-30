@@ -98,6 +98,44 @@ function Profiles.Current()
     return ns.activeProfile or DEFAULT
 end
 
+-- A profile table is rewritten IN PLACE by Reset and CopyFrom, so a holder of the table (the colour picker) can't tell
+-- by identity that its contents changed. Each rewrite bumps the table's epoch instead; weak keys let dropped tables go.
+local epochs = setmetatable({}, { __mode = "k" })
+
+-- How many times `profileTable` has been reset or overwritten (0 when never).
+function Profiles.Epoch(profileTable)
+    return epochs[profileTable] or 0
+end
+
+local function bumpEpoch(profileTable)
+    epochs[profileTable] = (epochs[profileTable] or 0) + 1
+end
+
+-- Picks this character's profile again, for when the character wasn't identifiable (or only by its first name) at load
+-- time. Never changes profileKeys. Returns true when the active profile changed.
+function Profiles.Resolve()
+    local account = ready()
+    if benchRunning() then
+        return false
+    end
+    local key = ns.CharacterKey()
+    if not key then
+        return false
+    end
+    local pick = account.profileKeys[key]
+    local wanted = DEFAULT
+    if type(pick) == "string" and account.profiles[pick] ~= nil then
+        wanted = pick
+    end
+    if wanted == Profiles.Current() then
+        return false
+    end
+    ns.ActivateProfile(wanted)
+    ns:Log("PROFILE resolve")
+    apply()
+    return true
+end
+
 -- Every profile name: Default first, then the rest sorted (ignoring case).
 function Profiles.List()
     local names = {}
@@ -181,6 +219,7 @@ function Profiles.CopyFrom(source)
     for k, v in pairs(from) do
         current[k] = deepCopy(v)
     end
+    bumpEpoch(current)
     ns.ActivateProfile(ns.activeProfile) -- fill and sanitise it like a load does
     ns:Log("PROFILE copy")
     apply()
@@ -223,6 +262,7 @@ function Profiles.Reset()
     for k in pairs(ns.db) do
         ns.db[k] = nil
     end
+    bumpEpoch(ns.db)
     ns.ActivateProfile(ns.activeProfile) -- fills the defaults
     ns:Log("PROFILE reset")
     apply()
