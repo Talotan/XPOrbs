@@ -12,6 +12,10 @@ local _, ns = ...
 -- (ghost1..ghost4, the trail). The third is the sparkle of Starlight: Retro's twinkle, Crackle's bolt layer,
 -- Bubble's glint. The state that varies per orb (blink phase, bolt timer, breathing phase, cell size) lives in `st`
 -- (the "shape state": the orb record, or a per-slot table of a pop group).
+-- A setup draws that random animation state only when st.keepAnim is unset. Only the options preview sets it: it sets
+-- an orb up again on every live setting change (new colour, size, speed), and the orb must keep animating where it
+-- was instead of jumping to a new phase (strobing). Flight records and pop slots never carry it, so every burst still
+-- gets fresh phases.
 
 local SHAPES = ns.OrbShapes
 local host, k = SHAPES.host, SHAPES.k
@@ -249,7 +253,9 @@ function RETRO.setup(under, body, spark, st, red, green, blue, shine)
     spark.xoDirty = true
     style(spark, subLayers.top, "ADD", lerp(red, 1, RETRO_TWINKLE_WHITE), lerp(green, 1, RETRO_TWINKLE_WHITE),
         lerp(blue, 1, RETRO_TWINKLE_WHITE))
-    st.phase = random() * 2 * RETRO_BLINK -- where in the on / off blink this orb starts
+    if not st.keepAnim then -- (see the shape state comment at the top)
+        st.phase = random() * 2 * RETRO_BLINK -- where in the on / off blink this orb starts
+    end
     st.sparkle = ns.db.sparkle ~= false -- fixed at set-up: a shape switch mid-flight must not change a flying orb
 end
 
@@ -340,7 +346,9 @@ function BUBBLE.setup(under, body, spark, st, red, green, blue)
     spark:SetTexture(BUBBLE_GLINT_TEX)
     style(spark, subLayers.top, "ADD", lerp(red, 1, BUBBLE_GLINT_WHITE), lerp(green, 1, BUBBLE_GLINT_WHITE),
         lerp(blue, 1, BUBBLE_GLINT_WHITE))
-    st.phase = random() * TWO_PI
+    if not st.keepAnim then
+        st.phase = random() * TWO_PI
+    end
     st.pulse = ns.db.pulse ~= false -- fixed at set-up (see RETRO.setup)
 end
 
@@ -409,11 +417,16 @@ function CRACKLE.setup(under, body, spark, st, red, green, blue)
     local subLayers = styleBody(body, st, CRACKLE_CORE_TEX, CRACKLE_CORE_SOLID_TEX, red, green, blue)
     under:SetTexture(ORB_TEX)
     style(under, subLayers.under, "BLEND", red * UNDER_K, green * UNDER_K, blue * UNDER_K)
-    st.boltEvery = (CRACKLE_TICK_MIN + random() * CRACKLE_TICK_SPAN) * 100 / (ns.db.crackleSpeed or 100)
-    st.boltAt = random() * st.boltEvery -- a random phase, so a burst's bolts don't change in step
-    st.boltFrame = floor(random() * 4) + 1
-    st.boltTurn = random() * TWO_PI
-    st.boltAlpha = CRACKLE_ALPHA_MIN + random() * (1 - CRACKLE_ALPHA_MIN)
+    if not st.keepAnim then
+        st.boltJitter = random() -- this orb's place in the 70-90 ms range (kept, like the phase below)
+    end
+    st.boltEvery = (CRACKLE_TICK_MIN + st.boltJitter * CRACKLE_TICK_SPAN) * 100 / (ns.db.crackleSpeed or 100)
+    if not st.keepAnim then
+        st.boltAt = random() * st.boltEvery -- a random phase, so a burst's bolts don't change in step
+        st.boltFrame = floor(random() * 4) + 1
+        st.boltTurn = random() * TWO_PI
+        st.boltAlpha = CRACKLE_ALPHA_MIN + random() * (1 - CRACKLE_ALPHA_MIN)
+    end
     spark:SetTexture(BOLT_TEX[st.boltFrame])
     spark:SetRotation(st.boltTurn)
     spark.xoDirty = true

@@ -420,7 +420,9 @@ end
 -- Starlight is drawn inline in Orbs.lua; its texture set-up is shared through ns.OrbShapes.host.starlightSetup.
 local function starlightSetup(under, body, spark, st, red, green, blue)
     ns.OrbShapes.host.starlightSetup(under, body, spark, red, green, blue)
-    st.rotation = random() * TWO_PI
+    if not st.keepAnim then
+        st.rotation = random() * TWO_PI
+    end
 end
 
 local function starlightDraw(st, t, rel, under, body, spark, x, y, size, alpha)
@@ -569,15 +571,19 @@ local function configure(db, red, green, blue)
                     colour = db.color2
                 end
             end
-            local st = { base = ns.OrbSize(db) } -- Retro's one cell size comes from base
+            -- an orb already on screen keeps its state table, so it keeps its clock (born) and its random animation
+            -- phase through the set-up (keepAnim, see Shapes.lua); a new slot or a new shape starts fresh, born now
+            local st = orbArea.stShape == db.orbShape and orbArea.st[i] or { born = orbArea.time }
+            st.base = ns.OrbSize(db) -- Retro's one cell size comes from base
             orbArea.st[i] = st
             setup(orbArea.tex[first + 1], orbArea.tex[first + 2], orbArea.tex[first + 3], st, colour[1], colour[2],
                 colour[3])
+            st.keepAnim = true
         else
             orbArea.st[i] = nil
         end
     end
-    orbArea.pattern, orbArea.rested, orbArea.cluster = pattern, rested, cluster
+    orbArea.pattern, orbArea.rested, orbArea.cluster, orbArea.stShape = pattern, rested, cluster, db.orbShape
     -- the unit in px, worked out once here: everything it reads is in signature(), so a change re-runs configure
     orbArea.unit = unitFor(pattern, db, cluster)
     window:SetSize(WINDOW_W, heightFor(orbArea.pattern, db, cluster)) -- grows to fit (the test target hangs under it)
@@ -594,7 +600,8 @@ local function draw(db)
         local first = (i - 1) * 3
         local size = base * (orbArea.rested[i] and restedSize or 1)
         local p = orbArea.pattern[i]
-        drawShape(orbArea.st[i], orbArea.time, orbArea, orbArea.tex[first + 1], orbArea.tex[first + 2],
+        local st = orbArea.st[i]
+        drawShape(st, orbArea.time - st.born, orbArea, orbArea.tex[first + 1], orbArea.tex[first + 2],
             orbArea.tex[first + 3], p[1] * unit, p[2] * unit, size, alpha)
     end
 end
