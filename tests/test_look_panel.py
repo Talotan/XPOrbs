@@ -22,8 +22,8 @@ LOOK_ORDER = [
     "trail",
     "trailOpacity",
     "color",
-    "restedTint",
     "color2On",
+    "restedTint",
     "cap",
 ]
 BOX_ROWS = ["size", "density", "opacity", "blend", "shapeExtra", "crackleSpeed"]
@@ -91,7 +91,7 @@ def test_row_order(m):
     # the global rows are grouped: trail | colours | cap (flight speed/time live on the Flight tab)
     assert [
         row_y(m, k)
-        for k in ("trail", "trailOpacity", "color", "restedTint", "color2On", "cap")
+        for k in ("trail", "trailOpacity", "color", "color2On", "restedTint", "cap")
     ] == [
         240,
         268,

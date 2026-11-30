@@ -302,36 +302,8 @@ local function buildLook(y)
         colourLabel:Hide() -- no colour picker on this client: the colour can't be edited, class colour still works
     end
 
-    -- Rested orb colour: the tickbox (db.restedTint) and its swatch (db.restedColor) in one row; the swatch sits under
-    -- the Class colour tickbox above and dims while the tickbox is off. One reset button resets both.
-    y = y + 30
-    local restedRow = newRow(y, 28)
-    Options.rows.restedTint, Options.rows.restedColor = restedRow, restedRow
-    local restedLabel = label(restedRow, "Rested orb colour", LABEL_X)
-    local restedCheck = newCheck(restedRow, CTRL_X - 3)
-    restedCheck:SetScript("OnClick", function(self)
-        settings().restedTint = self:GetChecked() and true or false
-        changed()
-    end)
-    refreshers[#refreshers + 1] = function()
-        restedCheck:SetChecked(settings().restedTint and true or false)
-    end
-    Options.controls.restedTint = restedCheck
-    local restedSwatch = swatch(restedRow, "restedColor", 298)
-    addReset(restedRow, "restedTint", { "restedTint", "restedColor" }, function()
-        return onOff(ns.defaults.restedTint) .. ", " .. hex(ns.defaults.restedColor)
-    end)
-    if not restedSwatch:IsShown() then
-        restedLabel:SetText("Rested tint") -- no colour picker on this client: only the tickbox is left
-    end
-    postRefresh[#postRefresh + 1] = function()
-        local on = settings().restedTint and true or false
-        enable(restedSwatch, on)
-        restedSwatch:SetAlpha(on and 1 or SWATCH_OFF_ALPHA)
-    end
-
-    -- Second orb colour: the same layout as the rested row (tickbox, then the swatch under the Class colour tickbox,
-    -- dimmed while off, one reset for both). Under it, while it is on, the share slider.
+    -- Second orb colour: tickbox, then the swatch under the Class colour tickbox, dimmed while off, one reset for both.
+    -- Under it, while it is on, the share slider; the Rested orb colour row comes after both.
     y = y + 30
     local secondRow = newRow(y, 28)
     Options.rows.color2On, Options.rows.color2 = secondRow, secondRow
@@ -360,22 +332,61 @@ local function buildLook(y)
     end
     y = y + 28
     slider(y, "colorBalance", "Second colour share", "%d%%", "%", nil, { labelX = LABEL_X + 16 })
-    y = y + 32 + GROUP_GAP
+    -- the rested row sits 2 px under the slider's 32 px row, the usual gap between colour rows
+    y = y + 32 + 2
+
+    -- Rested orb colour: the same layout as the second colour row (tickbox db.restedTint, then its swatch
+    -- db.restedColor under the Class colour tickbox, dimmed while off, one reset for both). It starts closed up under
+    -- the second colour row (the share slider is hidden by default); the refresh at the end moves it down while the
+    -- slider shows.
+    local restedY = y
+    local restedRow = newRow(restedY - 32, 28)
+    Options.rows.restedTint, Options.rows.restedColor = restedRow, restedRow
+    local restedLabel = label(restedRow, "Rested orb colour", LABEL_X)
+    local restedCheck = newCheck(restedRow, CTRL_X - 3)
+    restedCheck:SetScript("OnClick", function(self)
+        settings().restedTint = self:GetChecked() and true or false
+        changed()
+    end)
+    refreshers[#refreshers + 1] = function()
+        restedCheck:SetChecked(settings().restedTint and true or false)
+    end
+    Options.controls.restedTint = restedCheck
+    local restedSwatch = swatch(restedRow, "restedColor", 298)
+    addReset(restedRow, "restedTint", { "restedTint", "restedColor" }, function()
+        return onOff(ns.defaults.restedTint) .. ", " .. hex(ns.defaults.restedColor)
+    end)
+    if not restedSwatch:IsShown() then
+        restedLabel:SetText("Rested tint") -- no colour picker on this client: only the tickbox is left
+    end
+    postRefresh[#postRefresh + 1] = function()
+        local on = settings().restedTint and true or false
+        enable(restedSwatch, on)
+        restedSwatch:SetAlpha(on and 1 or SWATCH_OFF_ALPHA)
+    end
+
+    -- the share slider is hidden while the second colour is off: the Rested orb colour row and the Max orbs row both
+    -- move up into its place, so there is no hole in the middle of the tab (the tab keeps its height; the spare 32 px
+    -- are blank at the bottom)
+    y = y + 28 + GROUP_GAP
     slider(y, "cap", "Max orbs per burst", "%d", "", nil, { tip = CAP_TIP })
-    -- the share slider is hidden while the second colour is off: the Max orbs row moves up into its place, so there
-    -- is no hole in the middle of the tab (the tab keeps its height; the spare 32 px are blank at the bottom)
     local child, capRow, capY = kit.child, Options.rows.cap, y
-    capRow.xoY = capY - 32 -- it starts closed up (the default is off); the refresh below moves it
-    capRow:ClearAllPoints()
-    capRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -(capY - 32))
+    local closeUp = { { restedRow, restedY }, { capRow, capY } } -- each row with its y while the slider shows
+    for _, pair in ipairs(closeUp) do
+        pair[1].xoY = pair[2] - 32 -- they start closed up (the default is off); the refresh below moves them
+        pair[1]:ClearAllPoints()
+        pair[1]:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -(pair[2] - 32))
+    end
     postRefresh[#postRefresh + 1] = function()
         local on = settings().color2On and true or false
         showIf(Options.rows.colorBalance, on)
-        local wantY = on and capY or capY - 32
-        if capRow.xoY ~= wantY then
-            capRow.xoY = wantY
-            capRow:ClearAllPoints()
-            capRow:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -wantY)
+        for _, pair in ipairs(closeUp) do
+            local row, wantY = pair[1], on and pair[2] or pair[2] - 32
+            if row.xoY ~= wantY then
+                row.xoY = wantY
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -wantY)
+            end
         end
     end
     -- the content adds 16 px of its own, so this ends it flush with the Max orbs row (32 px): any taller and the tab

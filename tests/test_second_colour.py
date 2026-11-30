@@ -434,9 +434,9 @@ def row_y(m, key):
     return -m.opt.rows[key].points[1][5]
 
 
-def test_the_row_sits_under_the_rested_row_in_the_same_layout(look):
+def test_the_row_sits_above_the_rested_row_in_the_same_layout(look):
     m = look
-    assert row_y(m, "color2On") == row_y(m, "restedTint") + 30
+    assert row_y(m, "restedTint") == row_y(m, "color2On") + 30
     assert m.opt.rows["color2On"].height == 28
     assert same(
         m, m.opt.rows["color2On"], m.opt.rows["color2"]
@@ -532,13 +532,37 @@ def test_the_max_orbs_row_moves_up_when_the_share_slider_is_hidden(look):
     m = look
     off_y = row_y(m, "cap")
     assert (
-        off_y == row_y(m, "color2On") + 28 + 8
+        off_y == row_y(m, "restedTint") + 28 + 8
     )  # straight under the colour rows, no hole
     m.stub.click(ctl(m, "color2On"))
     assert row_y(m, "cap") == off_y + 32
     assert row_y(m, "colorBalance") == row_y(m, "color2On") + 28
     m.stub.click(ctl(m, "color2On"))
     assert row_y(m, "cap") == off_y
+
+
+def test_the_second_colour_comes_above_the_rested_colour(look):
+    m = look
+    tab_height = look.opt.tabHeights.Look
+    order = ("color", "color2On", "restedTint", "cap")
+    off = {k: row_y(m, k) for k in order}
+    assert [off[k] for k in order] == sorted(off.values())  # top to bottom
+    assert not m.opt.rows["colorBalance"].shown
+    assert off["color2On"] == off["color"] + 30
+    assert off["restedTint"] == off["color2On"] + 30  # directly under, no hole
+    assert off["cap"] == off["restedTint"] + 28 + 8
+    m.stub.click(ctl(m, "color2On"))
+    assert m.opt.rows["colorBalance"].shown
+    on = {k: row_y(m, k) for k in order}
+    assert on["color"] == off["color"] and on["color2On"] == off["color2On"]
+    assert on["color2On"] < row_y(m, "colorBalance") < on["restedTint"]
+    assert row_y(m, "colorBalance") == on["color2On"] + 28
+    assert on["restedTint"] == off["restedTint"] + 32
+    assert on["cap"] == off["cap"] + 32
+    assert on["restedTint"] == row_y(m, "colorBalance") + 32 + 2  # the usual 2 px under the slider
+    m.stub.click(ctl(m, "color2On"))
+    assert {k: row_y(m, k) for k in order} == off
+    assert look.opt.tabHeights.Look == tab_height == 468  # unchanged from before the reorder
 
 
 def test_the_look_tab_height(look):
