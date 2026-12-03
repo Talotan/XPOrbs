@@ -12,6 +12,7 @@ ignore:
   - pyproject.toml
   - uv.lock
   - .luacheckrc
+  - .luarc.json
   - stylua.toml
   - .styluaignore
   - .gitleaks.toml
